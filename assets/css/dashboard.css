@@ -2,6 +2,10 @@
             box-sizing: border-box;
         }
 
+        [hidden] {
+            display: none !important;
+        }
+
         :root {
             --blue: #4f7cff;
             --purple: #8b5cf6;

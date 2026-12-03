@@ -185,7 +185,7 @@
                 } =
                     await supabaseClient
                         .from("staff")
-                        .select("kode, nama, email")
+                        .select("kode, nama, email, level")
                         .eq("email", email)
                         .maybeSingle();
 
@@ -231,6 +231,28 @@
 
                 document.getElementById("staffDetail").textContent =
                     `${staff.kode} · ${staff.email}`;
+
+                const menuGrid =
+                    document.getElementById("menuGrid");
+
+                const levelTwoMenus =
+                    menuGrid.querySelectorAll("[data-level-2-only]");
+
+                const existingMenus =
+                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only])");
+
+                const isLevelTwo =
+                    Number(staff.level) === 2;
+
+                levelTwoMenus.forEach((menu) => {
+                    menu.hidden = !isLevelTwo;
+                });
+
+                existingMenus.forEach((menu) => {
+                    menu.hidden = isLevelTwo;
+                });
+
+                menuGrid.hidden = false;
 
             } catch (error) {
 
