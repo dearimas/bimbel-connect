@@ -57,7 +57,9 @@ async function loadKinds() {
 }
 
 async function loadTeachers() {
-    let query = supabaseClient.from("tentor").select("kode,nama").order("nama", { ascending: true });
+    // Web memakai staff sebagai sumber profil dan kode akun tentor sama dengan
+    // staff.kode. Jangan query tabel tentor yang tidak tersedia di public schema.
+    let query = supabaseClient.from("staff").select("kode,nama,level").in("level", [1, 2]).order("nama", { ascending: true });
     if (!state.isAdmin) query = query.eq("kode", state.actor.kode);
     const { data, error } = await query;
     if (error) throw error;

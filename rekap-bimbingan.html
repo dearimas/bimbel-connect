@@ -1,38 +1,25 @@
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bimbingan Belajar Connect - Rekap Bimbingan</title>
-    <link rel="icon" type="image/x-icon" href="icon.ico">
-    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#4f7cff">
+    <title>Rekap Bimbingan - Bimbel Connect</title><link rel="icon" type="image/x-icon" href="icon.ico">
+    <link rel="stylesheet" href="assets/css/dashboard.css"><link rel="stylesheet" href="assets/css/kbm.css"><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-
-<body>
-    <div class="page">
-        <header class="top-section">
-            <div class="top-content">
-                <div class="brand-row">
-                    <div class="brand">
-                        <img src="icon.ico" alt="Bimbel Connect">
-                        <span>Bimbingan Belajar Connect</span>
-                    </div>
-                    <a href="dashboard.html" class="logout-top">← Kembali</a>
-                </div>
-            </div>
-        </header>
-
-        <main class="content">
-            <h1 class="section-title">Rekap Bimbingan</h1>
-            <p class="section-subtitle">Laporan rangkuman sesi dan detail kegiatan mentoring Anda.</p>
-
-            <section class="info-card" role="status">
-                <div class="info-title">📋 Halaman Rekap Bimbingan</div>
-                <p class="info-text">Halaman untuk melihat rangkuman sesi dan detail kegiatan mentoring belum tersedia.</p>
-            </section>
-        </main>
-    </div>
-</body>
-
-</html>
+<body><div class="page">
+    <header class="top-section"><div class="top-content"><div class="brand-row"><a class="brand" href="dashboard.html"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></a><button class="logout-top" id="logoutButton" type="button">Keluar</button></div><div class="kbm-heading"><div class="avatar" aria-hidden="true">📋</div><div><div class="welcome">Modul kegiatan belajar</div><h1 class="profile-name">Rekap Bimbingan</h1><div class="profile-detail" id="profileDetail">Memuat profil...</div></div></div></div></header>
+    <main class="content kbm-content">
+        <div class="kbm-title-row"><div><h2 class="section-title">Rekap KBM</h2><p class="section-subtitle">Daftar kegiatan berdasarkan rentang tanggal.</p></div><a class="primary-button link-button" href="kbm.html">＋ Input KBM</a></div>
+        <section class="filter-panel date-range-panel" aria-label="Filter tanggal rekap"><label class="filter-field">Tanggal awal<input id="rangeStart" type="date"></label><label class="filter-field">Tanggal akhir<input id="rangeEnd" type="date"></label><button class="primary-button" id="applyRange" type="button">Tampilkan</button><label class="filter-field">Jenis bimbingan<select id="filterJenis"><option value="">Semua jenis</option></select></label><label class="filter-field">Kelompok belajar<select id="filterKelompok"><option value="">Semua kelompok</option></select></label><label class="filter-field admin-filter" id="filterTentorWrap" hidden>Tentor<select id="filterTentor"><option value="">Semua tentor</option></select></label><label class="filter-field">Status<select id="filterStatus"><option value="all">Semua</option><option value="active">Aktif</option><option value="cancelled">Batal</option></select></label><label class="filter-field filter-search">Cari kode atau materi<input id="filterSearch" type="search" placeholder="Cari kode atau materi"></label></section>
+        <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div><div id="listState" class="list-state">Pilih rentang tanggal untuk memuat data.</div>
+        <div class="desktop-table-wrap" id="desktopTableWrap" hidden><table class="kbm-table"><thead><tr><th>Tanggal / kode</th><th>Waktu</th><th>Jenis / kelompok</th><th>Tentor</th><th>Materi / catatan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="kbmTableBody"></tbody></table></div><div class="kbm-cards" id="kbmCards"></div>
+    </main>
+</div>
+<dialog id="editDialog" class="kbm-dialog"><form id="editForm" class="kbm-form" novalidate><div class="dialog-header"><div><div class="welcome dialog-eyebrow">Perbarui kegiatan</div><h2>Edit KBM</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Tutup">×</button></div><input id="editCode" type="hidden"><div id="editMessage" class="form-message" role="alert"></div>
+    <label class="form-field">Tanggal KBM<input id="editDate" type="date" required></label><label class="form-field">Jenis bimbingan<select id="editJenis" required><option value="">Pilih jenis bimbingan</option></select></label><label class="form-field">Kelompok belajar<select id="editKelompok" required disabled><option value="">Pilih jenis terlebih dahulu</option></select><span class="field-hint" id="editGroupHint"></span></label><label class="form-field">Tentor<select id="editTentor" required></select></label>
+    <div class="time-fields"><div class="form-field"><span class="field-label">Jam mulai</span><button class="time-button" id="editStartButton" type="button">Pilih jam</button><input id="editStart" type="hidden" required></div><div class="form-field"><span class="field-label">Jam selesai</span><button class="time-button" id="editEndButton" type="button">Pilih jam</button><input id="editEnd" type="hidden"></div></div>
+    <label class="switch-row"><input id="editJamKosong" type="checkbox"><span class="switch-ui"></span><span><strong>Jam kosong</strong><small>Materi dan jam selesai tidak wajib.</small></span></label><label class="form-field">Materi<textarea id="editMateri" rows="3"></textarea></label><label class="form-field">Catatan<textarea id="editCatatan" rows="2"></textarea></label>
+    <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog>Batal</button><button class="primary-button" id="saveEdit" type="submit">Simpan perubahan</button></div>
+</form></dialog>
+<dialog id="detailDialog" class="kbm-dialog detail-dialog"><div class="dialog-header"><div><div class="welcome dialog-eyebrow">Rincian kegiatan</div><h2>Detail KBM</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Tutup">×</button></div><div id="detailContent" class="detail-content"></div><div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog>Tutup</button></div></dialog>
+<dialog id="timeDialog" class="time-dialog"><div class="time-picker"><div class="time-picker-head"><div class="time-picker-caption" id="timePickerCaption">Pilih jam</div><div class="time-preview"><button type="button" id="hourPreview" class="active">--</button><span>:</span><button type="button" id="minutePreview">--</button></div></div><div class="clock-face" id="clockFace" aria-label="Dial pemilihan waktu"><div class="clock-hand" id="clockHand"></div><div class="clock-center"></div><div id="clockNumbers"></div></div><div class="time-picker-actions"><button type="button" class="secondary-button" data-close-time>Batal</button><button type="button" class="primary-button" id="confirmTime">Selesai</button></div></div></dialog>
+<script src="assets/js/rekap-bimbingan.js"></script></body></html>

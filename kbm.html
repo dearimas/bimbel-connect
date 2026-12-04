@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#4f7cff">
-    <title>KBM - Bimbel Connect</title>
+    <title>Input KBM - Bimbel Connect</title>
     <link rel="icon" type="image/x-icon" href="icon.ico">
     <link rel="stylesheet" href="assets/css/dashboard.css">
     <link rel="stylesheet" href="assets/css/kbm.css">
@@ -12,52 +12,25 @@
 </head>
 <body>
     <div class="page">
-        <header class="top-section">
-            <div class="top-content">
-                <div class="brand-row">
-                    <a class="brand" href="dashboard.html"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></a>
-                    <button class="logout-top" id="logoutButton" type="button">Keluar</button>
-                </div>
-                <div class="kbm-heading"><div class="avatar" aria-hidden="true">📚</div><div><div class="welcome">Modul kegiatan belajar</div><h1 class="profile-name">KBM</h1><div class="profile-detail" id="profileDetail">Memuat profil...</div></div></div>
-            </div>
-        </header>
-        <main class="content kbm-content">
-            <div class="kbm-title-row"><div><h2 class="section-title">Daftar KBM</h2><p class="section-subtitle">Jadwal belajar dan status kegiatan.</p></div><button class="primary-button" id="addKbmButton" type="button">＋ Tambah KBM</button></div>
-            <section class="filter-panel" aria-label="Filter daftar KBM">
-                <label class="filter-field">Tanggal<input id="filterDate" type="date"></label>
-                <label class="filter-field">Jenis bimbingan<select id="filterJenis"><option value="">Semua jenis</option></select></label>
-                <label class="filter-field">Kelompok<select id="filterKelompok"><option value="">Semua kelompok</option></select></label>
-                <label class="filter-field admin-filter" id="filterTentorWrap" hidden>Tentor<select id="filterTentor"><option value="">Semua tentor</option></select></label>
-                <label class="filter-field">Status<select id="filterStatus"><option value="active">Aktif</option><option value="all">Semua</option><option value="cancelled">Batal</option></select></label>
-                <label class="filter-field filter-search">Cari kode atau materi<input id="filterSearch" type="search" placeholder="Contoh: BMBL/PRI atau aljabar"></label>
-                <button class="secondary-button filter-reset" id="resetFilters" type="button">Atur ulang</button>
-            </section>
+        <header class="top-section"><div class="top-content"><div class="brand-row"><a class="brand" href="dashboard.html"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></a><button class="logout-top" id="logoutButton" type="button">Keluar</button></div><div class="kbm-heading"><div class="avatar" aria-hidden="true">📚</div><div><div class="welcome">Modul kegiatan belajar</div><h1 class="profile-name">Input KBM</h1><div class="profile-detail" id="profileDetail">Memuat profil...</div></div></div></div></header>
+        <main class="content kbm-content input-content">
+            <div class="kbm-title-row"><div><h2 class="section-title">KBM Baru</h2><p class="section-subtitle">Isi kegiatan belajar mengajar yang akan dicatat.</p></div><a class="secondary-button link-button" href="rekap-bimbingan.html">Lihat rekap</a></div>
             <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
-            <div id="listState" class="list-state">Memuat data KBM...</div>
-            <div class="desktop-table-wrap" id="desktopTableWrap" hidden><table class="kbm-table"><thead><tr><th>Kode / tanggal</th><th>Waktu</th><th>Kelompok</th><th>Tentor</th><th>Materi</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="kbmTableBody"></tbody></table></div>
-            <div class="kbm-cards" id="kbmCards"></div>
+            <form id="kbmForm" class="input-card kbm-form" novalidate>
+                <div id="formMessage" class="form-message" role="alert"></div>
+                <label class="form-field">Tanggal KBM<input id="formDate" type="date" required></label>
+                <label class="form-field">Jenis bimbingan<select id="formJenis" required><option value="">Pilih jenis bimbingan</option></select></label>
+                <label class="form-field">Kelompok belajar<select id="formKelompok" required disabled><option value="">Pilih jenis terlebih dahulu</option></select><span class="field-hint" id="groupHint">Pilih jenis untuk memuat kelompok aktif.</span></label>
+                <label class="form-field">Tentor<select id="formTentor" required><option value="">Memuat tentor...</option></select></label>
+                <div class="time-fields"><div class="form-field"><span class="field-label">Jam mulai</span><button class="time-button" id="startTimeButton" type="button" aria-haspopup="dialog">Pilih jam</button><input id="formStart" type="hidden" required></div><div class="form-field"><span class="field-label">Jam selesai</span><button class="time-button" id="endTimeButton" type="button" aria-haspopup="dialog">Pilih jam</button><input id="formEnd" type="hidden"></div></div>
+                <label class="switch-row"><input id="formJamKosong" type="checkbox"><span class="switch-ui"></span><span><strong>Jam kosong</strong><small>Materi dan jam selesai tidak wajib.</small></span></label>
+                <label class="form-field">Materi<textarea id="formMateri" rows="3" placeholder="Materi yang dipelajari"></textarea></label>
+                <label class="form-field">Catatan (opsional)<textarea id="formCatatan" rows="2" placeholder="Catatan tambahan"></textarea></label>
+                <div class="dialog-actions"><a class="secondary-button link-button" href="rekap-bimbingan.html">Kembali ke rekap</a><button class="primary-button" id="saveKbmButton" type="submit">Simpan KBM</button></div>
+            </form>
         </main>
     </div>
-
-    <dialog id="kbmDialog" class="kbm-dialog">
-        <form id="kbmForm" class="kbm-form" novalidate>
-            <div class="dialog-header"><div><div class="welcome dialog-eyebrow">Form kegiatan belajar</div><h2 id="formTitle">Tambah KBM</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Tutup">×</button></div>
-            <div id="formMessage" class="form-message" role="alert"></div>
-            <input id="formCode" type="hidden">
-            <label class="form-field">Tanggal KBM<input id="formDate" type="date" required></label>
-            <label class="form-field">Jenis bimbingan<select id="formJenis" required><option value="">Pilih jenis bimbingan</option></select></label>
-            <label class="form-field">Kelompok belajar<select id="formKelompok" required disabled><option value="">Pilih jenis terlebih dahulu</option></select><span class="field-hint" id="groupHint">Pilih jenis untuk memuat kelompok aktif.</span></label>
-            <label class="form-field">Tentor<select id="formTentor" required><option value="">Memuat tentor...</option></select></label>
-            <div class="time-fields"><div class="form-field"><span class="field-label">Jam mulai</span><button class="time-button" id="startTimeButton" type="button" aria-haspopup="dialog">Pilih jam</button><input id="formStart" type="hidden" required></div><div class="form-field"><span class="field-label">Jam selesai</span><button class="time-button" id="endTimeButton" type="button" aria-haspopup="dialog">Pilih jam</button><input id="formEnd" type="hidden"></div></div>
-            <label class="switch-row"><input id="formJamKosong" type="checkbox"><span class="switch-ui"></span><span><strong>Jam kosong</strong><small>Materi dan jam selesai tidak wajib.</small></span></label>
-            <label class="form-field">Materi<textarea id="formMateri" rows="3" placeholder="Materi yang dipelajari"></textarea></label>
-            <label class="form-field">Catatan (opsional)<textarea id="formCatatan" rows="2" placeholder="Catatan tambahan"></textarea></label>
-            <div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog>Batal</button><button class="primary-button" id="saveKbmButton" type="submit">Simpan KBM</button></div>
-        </form>
-    </dialog>
-
-    <dialog id="detailDialog" class="kbm-dialog detail-dialog"><div class="dialog-header"><div><div class="welcome dialog-eyebrow">Rincian kegiatan</div><h2>Detail KBM</h2></div><button class="icon-button" type="button" data-close-dialog aria-label="Tutup">×</button></div><div id="detailContent" class="detail-content"></div><div class="dialog-actions"><button class="secondary-button" type="button" data-close-dialog>Tutup</button></div></dialog>
-    <dialog id="timeDialog" class="time-dialog"><div class="time-picker"><div class="time-picker-head"><div class="time-picker-caption" id="timePickerCaption">Pilih jam</div><div class="time-preview"><button type="button" id="hourPreview" class="active">--</button><span>:</span><button type="button" id="minutePreview">--</button></div></div><div class="clock-face" id="clockFace" aria-label="Dial pemilihan waktu"><div class="clock-hand" id="clockHand"></div><div class="clock-center"></div><div id="clockNumbers"></div></div><div class="time-picker-actions"><button type="button" class="secondary-button" data-close-dialog>Batal</button><button type="button" class="primary-button" id="confirmTime">Selesai</button></div></div></dialog>
-    <script src="assets/js/kbm.js"></script>
+    <dialog id="timeDialog" class="time-dialog"><div class="time-picker"><div class="time-picker-head"><div class="time-picker-caption" id="timePickerCaption">Pilih jam</div><div class="time-preview"><button type="button" id="hourPreview" class="active">--</button><span>:</span><button type="button" id="minutePreview">--</button></div></div><div class="clock-face" id="clockFace" aria-label="Dial pemilihan waktu"><div class="clock-hand" id="clockHand"></div><div class="clock-center"></div><div id="clockNumbers"></div></div><div class="time-picker-actions"><button type="button" class="secondary-button" data-close-time>Batal</button><button type="button" class="primary-button" id="confirmTime">Selesai</button></div></div></dialog>
+    <script src="assets/js/kbm-input.js"></script>
 </body>
 </html>

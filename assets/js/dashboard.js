@@ -239,7 +239,7 @@
                     menuGrid.querySelectorAll("[data-level-2-only]");
 
                 const existingMenus =
-                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only])");
+                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu])");
 
                 const isLevelTwo =
                     Number(staff.level) === 2;
@@ -248,12 +248,14 @@
                     menu.hidden = !isLevelTwo;
                 });
 
-                const kbmMenu = menuGrid.querySelector("[data-kbm-menu]");
-                if (kbmMenu) kbmMenu.hidden = false;
-
                 existingMenus.forEach((menu) => {
                     menu.hidden = isLevelTwo;
                 });
+
+                const kbmMenu = menuGrid.querySelector("[data-kbm-menu]");
+                if (kbmMenu) kbmMenu.hidden = ![1, 2, 3].includes(Number(staff.level));
+                const recapMenu = menuGrid.querySelector("[data-kbm-recap-menu]");
+                if (recapMenu) recapMenu.hidden = ![1, 2, 3].includes(Number(staff.level));
 
                 menuGrid.hidden = false;
 
