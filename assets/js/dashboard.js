@@ -248,6 +248,9 @@
                     menu.hidden = !isLevelTwo;
                 });
 
+                const kbmMenu = menuGrid.querySelector("[data-kbm-menu]");
+                if (kbmMenu) kbmMenu.hidden = false;
+
                 existingMenus.forEach((menu) => {
                     menu.hidden = isLevelTwo;
                 });
