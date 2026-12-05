@@ -37,7 +37,7 @@ async function initialize() {
     if (!session) { window.location.href = "index.html"; return; }
     state.actor = await getStaffProfile(session);
     // Level berasal dari staff.level; level 3 admin, level 1/2 non-admin.
-    state.isAdmin = Number(state.actor.level) === 3;
+    state.isAdmin = [3, 4].includes(Number(state.actor.level));
     $("profileDetail").textContent = `${state.actor.nama || "Staff"} · ${state.actor.kode}`;
     if (state.isAdmin) { $("filterTentorWrap").hidden = false; }
     await Promise.all([loadKinds(), loadTeachers()]);
@@ -227,7 +227,6 @@ function openDetail(row) {
 }
 
 function bindEvents() {
-    $("logoutButton").addEventListener("click", async () => { await supabaseClient.auth.signOut(); window.location.href = "index.html"; });
     $("addKbmButton").addEventListener("click", () => openForm());
     $("formJenis").addEventListener("change", async (e) => { $("formKelompok").value = ""; await loadGroups(e.target.value); });
     $("formJamKosong").addEventListener("change", applyEmptyRules);
@@ -250,7 +249,7 @@ let pickerState;
 function bindTimePicker(buttonId, inputId) {
     $(buttonId).addEventListener("click", () => {
         const current = $(inputId).value || "09:00"; const [hour, minute] = current.split(":").map(Number);
-        pickerState = { buttonId, inputId, hour, minute, mode: "hour" }; drawClock(); $("timeDialog").showModal();
+        pickerState = { buttonId, inputId, hour, minute, mode: "hour" }; $("timeDialog").showModal(); drawClock();
     });
 }
 function drawClock() {
@@ -258,17 +257,17 @@ function drawClock() {
     $("hourPreview").textContent = String(pickerState.hour).padStart(2,"0"); $("minutePreview").textContent = String(pickerState.minute).padStart(2,"0");
     $("hourPreview").classList.toggle("active", hourMode); $("minutePreview").classList.toggle("active", !hourMode);
     const vals = hourMode ? Array.from({length:24},(_,i)=>i) : Array.from({length:12},(_,i)=>i*5);
-    const face = $("clockFace"), radius = face.clientWidth * .37, center = face.clientWidth / 2;
+    const face = $("clockFace"), radius = face.clientWidth * .4, innerRadius = face.clientWidth * .2, center = face.clientWidth / 2;
     $("clockNumbers").innerHTML = vals.map((value,index) => {
         const slot = hourMode ? value % 12 : index;
-        const r = hourMode && value >= 12 ? radius * .65 : radius;
+        const r = hourMode && value >= 12 ? innerRadius : radius;
         const angle = (slot / 12) * Math.PI * 2 - Math.PI/2, x = center + Math.cos(angle)*r, y = center + Math.sin(angle)*r;
         const chosen = hourMode ? value === pickerState.hour : value === pickerState.minute;
         return `<button type="button" class="clock-number ${chosen?"selected":""}" data-clock-value="${value}" style="left:${x}px;top:${y}px">${String(value).padStart(2,"0")}</button>`;
     }).join("");
     const v = hourMode ? pickerState.hour : pickerState.minute;
     const angleValue = hourMode ? (v % 12) / 12 : v / 60;
-    const len = hourMode && v >= 12 ? radius * .65 - 13 : radius - 13;
+    const len = hourMode && v >= 12 ? innerRadius - 13 : radius - 13;
     $("clockHand").style.height = `${len}px`; $("clockHand").style.transform = `translate(-50%,-100%) rotate(${angleValue*360}deg)`;
     $("clockNumbers").onclick = (e) => { const target = e.target.closest("[data-clock-value]"); if (!target) return; const n = Number(target.dataset.clockValue); if (hourMode) { pickerState.hour=n; pickerState.mode="minute"; } else pickerState.minute=n; drawClock(); };
     $("hourPreview").onclick = () => { pickerState.mode="hour"; drawClock(); }; $("minutePreview").onclick = () => { pickerState.mode="minute"; drawClock(); };

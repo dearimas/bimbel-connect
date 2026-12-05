@@ -14,8 +14,8 @@ async function initInput() {
     if (!session) { location.href = "index.html"; return; }
     const { data:staff, error } = await supabaseClient.from("staff").select("kode,nama,email,level").eq("email",session.user.email).maybeSingle();
     if (error) throw error;
-    if (!staff || ![1,2,3].includes(Number(staff.level))) throw new Error("Akun tidak memiliki akses KBM.");
-    state.actor=staff; state.isAdmin=Number(staff.level)===3;
+    if (!staff || ![1,2,3,4].includes(Number(staff.level))) throw new Error("Akun tidak memiliki akses KBM.");
+    state.actor=staff; state.isAdmin=[3,4].includes(Number(staff.level));
     $("profileDetail").textContent=`${staff.nama || "Staff"} · ${staff.kode}`;
     await Promise.all([loadKinds(),loadTeachers()]);
     $("formDate").value=todayJakarta();
@@ -50,31 +50,30 @@ async function validateInput(){
     const group=state.groups.find(g=>g.kode===groupCode);if(!group||!group.aktif||group.jenis_bimbingan_kode!==kind)return "Kelompok tidak aktif atau tidak sesuai jenis bimbingan.";
     if(!empty&&(!end||!materi))return "Jam selesai dan materi wajib diisi untuk KBM biasa.";
     if(end&&end<=start)return "Jam selesai harus lebih besar daripada jam mulai.";
-    if(!empty){const {data,error}=await supabaseClient.from("kbm").select("kode").eq("tanggal",date).eq("kelompok_belajar_kode",groupCode).eq("jam_mulai",start).eq("jam_kosong",false).eq("batal",false).limit(1);if(!error&&data?.length)return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar.";}
+    // Final duplicate validation is enforced transactionally by the database unique partial index.
     return "";
 }
 async function submitInput(event){
     event.preventDefault(); const submit=$("saveKbmButton"); $("formMessage").textContent=""; $("pageMessage").textContent="";
-    const validation=await validateInput();if(validation){$("formMessage").textContent=validation;return;}
+    let validation;try{validation=await validateInput();}catch(error){$("formMessage").textContent=friendlyError(error);return;}if(validation){$("formMessage").textContent=validation;return;}
     const empty=$("formJamKosong").checked;const args={p_tanggal:$("formDate").value,p_jenis_kode:$("formJenis").value,p_kelompok_kode:$("formKelompok").value,p_tentor_kode:$("formTentor").value,p_jam_mulai:$("formStart").value,p_jam_selesai:empty?null:$("formEnd").value,p_jam_kosong:empty,p_materi:$("formMateri").value.trim()||null,p_catatan:$("formCatatan").value.trim()||null};
     submit.disabled=true;submit.textContent="Menyimpan...";
-    try{const {data,error}=await supabaseClient.rpc("kbm_create",args);if(error)throw error;$("pageMessage").innerHTML=`KBM ${esc(data||"")} berhasil disimpan. <a href="rekap-bimbingan.html">Buka rekap KBM</a>.`;$("kbmForm").reset();$("formDate").value=todayJakarta();$("formKelompok").innerHTML='<option value="">Pilih jenis terlebih dahulu</option>';$("formKelompok").disabled=true;$("formStart").value="";$("formEnd").value="";$("startTimeButton").textContent="Pilih jam";$("endTimeButton").textContent="Pilih jam";if(!state.isAdmin){$("formTentor").value=state.actor.kode;$("formTentor").disabled=true;}applyEmptyRules();window.scrollTo({top:0,behavior:"smooth"});}
+    try{const {data,error}=await supabaseClient.rpc("kbm_create",args);if(error)throw error;$("pageMessage").textContent=`KBM ${data||""} berhasil disimpan.`;$("kbmForm").reset();$("formDate").value=todayJakarta();$("formKelompok").innerHTML='<option value="">Pilih jenis terlebih dahulu</option>';$("formKelompok").disabled=true;$("formStart").value="";$("formEnd").value="";$("startTimeButton").textContent="Pilih jam";$("endTimeButton").textContent="Pilih jam";if(!state.isAdmin){$("formTentor").value=state.actor.kode;$("formTentor").disabled=true;}applyEmptyRules();window.scrollTo({top:0,behavior:"smooth"});}
     catch(error){$("formMessage").textContent=friendlyError(error);}finally{submit.disabled=false;submit.textContent="Simpan KBM";}
 }
 function bindInput(){
-    $("logoutButton").addEventListener("click",async()=>{await supabaseClient.auth.signOut();location.href="index.html";});
     $("formJenis").addEventListener("change",e=>{ $("formKelompok").value="";loadGroups(e.target.value); });
     $("formJamKosong").addEventListener("change",applyEmptyRules);$("kbmForm").addEventListener("submit",submitInput);
     $("startTimeButton").addEventListener("click",()=>openTimePicker("startTimeButton","formStart"));$("endTimeButton").addEventListener("click",()=>openTimePicker("endTimeButton","formEnd"));
     document.querySelector("[data-close-time]").addEventListener("click",()=>$("timeDialog").close());
 }
 let pickerState;
-function openTimePicker(buttonId,inputId){const value=$(inputId).value||"09:00";const [hour,minute]=value.split(":").map(Number);pickerState={buttonId,inputId,hour,minute,mode:"hour"};drawClock();$("timeDialog").showModal();}
+function openTimePicker(buttonId,inputId){const value=$(inputId).value||"09:00";const [hour,minute]=value.split(":").map(Number);pickerState={buttonId,inputId,hour,minute,mode:"hour"};$("timeDialog").showModal();drawClock();}
 function drawClock(){
     const hourMode=pickerState.mode==="hour";$("timePickerCaption").textContent=hourMode?"Pilih jam":"Pilih menit";$("hourPreview").textContent=String(pickerState.hour).padStart(2,"0");$("minutePreview").textContent=String(pickerState.minute).padStart(2,"0");$("hourPreview").classList.toggle("active",hourMode);$("minutePreview").classList.toggle("active",!hourMode);
-    const values=hourMode?Array.from({length:24},(_,i)=>i):Array.from({length:12},(_,i)=>i*5),face=$("clockFace"),radius=face.clientWidth*.37,center=face.clientWidth/2;
-    $("clockNumbers").innerHTML=values.map((value,index)=>{const slot=hourMode?value%12:index,r=hourMode&&value>=12?radius*.65:radius,angle=slot/12*Math.PI*2-Math.PI/2,x=center+Math.cos(angle)*r,y=center+Math.sin(angle)*r,selected=hourMode?value===pickerState.hour:value===pickerState.minute;return `<button type="button" class="clock-number ${selected?"selected":""}" data-clock-value="${value}" style="left:${x}px;top:${y}px">${String(value).padStart(2,"0")}</button>`;}).join("");
-    const current=hourMode?pickerState.hour:pickerState.minute,rotation=(hourMode?current%12/12:current/60)*360,length=hourMode&&current>=12?radius*.65-13:radius-13;$("clockHand").style.height=`${length}px`;$("clockHand").style.transform=`translate(-50%,-100%) rotate(${rotation}deg)`;
+    const values=hourMode?Array.from({length:24},(_,i)=>i):Array.from({length:12},(_,i)=>i*5),face=$("clockFace"),radius=face.clientWidth*.4,innerRadius=face.clientWidth*.2,center=face.clientWidth/2;
+    $("clockNumbers").innerHTML=values.map((value,index)=>{const slot=hourMode?value%12:index,r=hourMode&&value>=12?innerRadius:radius,angle=slot/12*Math.PI*2-Math.PI/2,x=center+Math.cos(angle)*r,y=center+Math.sin(angle)*r,selected=hourMode?value===pickerState.hour:value===pickerState.minute;return `<button type="button" class="clock-number ${selected?"selected":""}" data-clock-value="${value}" style="left:${x}px;top:${y}px">${String(value).padStart(2,"0")}</button>`;}).join("");
+    const current=hourMode?pickerState.hour:pickerState.minute,rotation=(hourMode?current%12/12:current/60)*360,length=hourMode&&current>=12?innerRadius-13:radius-13;$("clockHand").style.height=`${length}px`;$("clockHand").style.transform=`translate(-50%,-100%) rotate(${rotation}deg)`;
     $("clockNumbers").onclick=e=>{const button=e.target.closest("[data-clock-value]");if(!button)return;const n=Number(button.dataset.clockValue);if(hourMode){pickerState.hour=n;pickerState.mode="minute";}else pickerState.minute=n;drawClock();};$("hourPreview").onclick=()=>{pickerState.mode="hour";drawClock();};$("minutePreview").onclick=()=>{pickerState.mode="minute";drawClock();};
 }
 $("clockFace").addEventListener("pointerup",event=>{if(!pickerState||event.target.closest(".clock-number"))return;const rect=$("clockFace").getBoundingClientRect(),dx=event.clientX-rect.left-rect.width/2,dy=event.clientY-rect.top-rect.height/2;let angle=Math.atan2(dy,dx)+Math.PI/2;if(angle<0)angle+=Math.PI*2;if(pickerState.mode==="hour"){const slot=Math.round(angle/(Math.PI/6))%12;pickerState.hour=(Math.hypot(dx,dy)<rect.width*.29?slot+12:slot)%24;pickerState.mode="minute";}else pickerState.minute=(Math.round(angle/(Math.PI*2)*12)%12)*5;drawClock();});

@@ -1,6 +1,6 @@
 -- DRAF UNTUK DITINJAU. JANGAN JALANKAN SEBELUM ROLE staff.level, RLS, dan
 -- kecocokan email Supabase Auth dengan staff.email dipastikan.
--- Asumsi sementara mengikuti web: staff.level = 3 adalah admin; level 2 tentor.
+-- Asumsi sementara mengikuti web: staff.level = 3/4 memiliki hak admin; level 1/2 tentor.
 -- Tidak mengubah tabel existing. Semua operasi perubahan KBM lewat RPC.
 
 -- Pra-pemeriksaan wajib: selesaikan duplikasi jadwal sebelum membuat index.
@@ -28,7 +28,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_kbm_jadwal_aktif
 CREATE OR REPLACE FUNCTION public.kbm_actor()
 RETURNS TABLE(actor_kode varchar, is_admin boolean)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
+SET search_path = ''
 AS $$
 DECLARE
     claim_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
@@ -37,10 +37,10 @@ BEGIN
         RAISE EXCEPTION 'Sesi login tidak sah.' USING ERRCODE = '42501';
     END IF;
     RETURN QUERY
-    SELECT s.kode, (s.level = 3)
+    SELECT s.kode, (s.level IN (3, 4))
       FROM public.staff s
      WHERE lower(s.email) = claim_email
-       AND coalesce(s.level, 0) IN (1, 2, 3)
+       AND coalesce(s.level, 0) IN (1, 2, 3, 4)
      LIMIT 1;
     IF NOT FOUND THEN
         RAISE EXCEPTION 'Profil tentor/admin tidak ditemukan atau level tidak berhak.' USING ERRCODE = '42501';
@@ -53,7 +53,7 @@ GRANT EXECUTE ON FUNCTION public.kbm_actor() TO authenticated;
 CREATE OR REPLACE FUNCTION public.kbm_next_code(p_jenis_kode varchar, p_tanggal date)
 RETURNS varchar
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
+SET search_path = ''
 AS $$
 DECLARE
     actor record;
@@ -81,7 +81,7 @@ CREATE OR REPLACE FUNCTION public.kbm_create(
     p_jam_kosong boolean, p_materi text, p_catatan text
 ) RETURNS varchar
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
+SET search_path = ''
 AS $$
 DECLARE actor record; v_tentor varchar; v_code varchar;
 BEGIN
@@ -117,7 +117,7 @@ CREATE OR REPLACE FUNCTION public.kbm_update(
     p_jam_kosong boolean, p_materi text, p_catatan text
 ) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
+SET search_path = ''
 AS $$
 DECLARE actor record; old_row public.kbm%ROWTYPE; v_tentor varchar;
 BEGIN
@@ -138,7 +138,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.kbm_cancel(p_kode varchar)
 RETURNS void LANGUAGE plpgsql VOLATILE SECURITY DEFINER
-SET search_path = pg_catalog, public, auth
+SET search_path = ''
 AS $$
 DECLARE actor record; old_row public.kbm%ROWTYPE;
 BEGIN

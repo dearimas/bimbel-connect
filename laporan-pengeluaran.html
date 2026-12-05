@@ -2,15 +2,16 @@
 <html lang="id">
 
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Bimbingan Belajar Connect - Laporan Pengeluaran</title>
     <link rel="icon" type="image/x-icon" href="icon.ico">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <link rel="stylesheet" href="assets/css/laporan-pengeluaran.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
 </head>
 
-<body>
+<body class="internal-page">
 
     <header class="top-section">
         <div class="top-content">
@@ -20,9 +21,7 @@
                     <span>Bimbingan Belajar Connect</span>
                 </div>
 
-                <a href="dashboard.html" class="back-button" aria-label="Kembali ke dashboard">
-                    ← Kembali
-                </a>
+                <a href="dashboard.html" class="back-button" aria-label="Kembali ke Beranda">← Kembali ke Beranda</a>
             </div>
 
             <div class="page-heading">
@@ -79,6 +78,7 @@
     </main>
 
     <script src="assets/js/laporan-pengeluaran.js"></script>
+<footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
 </body>
 
 </html>

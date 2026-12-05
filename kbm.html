@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
+    <meta charset="UTF-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#4f7cff">
     <title>Input KBM - Bimbel Connect</title>
@@ -9,12 +9,13 @@
     <link rel="stylesheet" href="assets/css/dashboard.css">
     <link rel="stylesheet" href="assets/css/kbm.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
 </head>
-<body>
+<body class="internal-page">
     <div class="page">
-        <header class="top-section"><div class="top-content"><div class="brand-row"><a class="brand" href="dashboard.html"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></a><button class="logout-top" id="logoutButton" type="button">Keluar</button></div><div class="kbm-heading"><div class="avatar" aria-hidden="true">📚</div><div><div class="welcome">Modul kegiatan belajar</div><h1 class="profile-name">Input KBM</h1><div class="profile-detail" id="profileDetail">Memuat profil...</div></div></div></div></header>
+        <header class="internal-hero"><div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Beranda</a></div><div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">✍️</span><div><p class="internal-eyebrow">Catat kegiatan belajar mengajar</p><h1>Input KBM</h1><div class="profile-detail" id="profileDetail">Memuat profil...</div></div></div></header>
         <main class="content kbm-content input-content">
-            <div class="kbm-title-row"><div><h2 class="section-title">KBM Baru</h2><p class="section-subtitle">Isi kegiatan belajar mengajar yang akan dicatat.</p></div><a class="secondary-button link-button" href="rekap-bimbingan.html">Lihat rekap</a></div>
+            <div class="kbm-title-row"><div><h2 class="section-title">KBM Baru</h2><p class="section-subtitle">Isi kegiatan belajar mengajar yang akan dicatat.</p></div></div>
             <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
             <form id="kbmForm" class="input-card kbm-form" novalidate>
                 <div id="formMessage" class="form-message" role="alert"></div>
@@ -26,11 +27,12 @@
                 <label class="switch-row"><input id="formJamKosong" type="checkbox"><span class="switch-ui"></span><span><strong>Jam kosong</strong><small>Materi dan jam selesai tidak wajib.</small></span></label>
                 <label class="form-field">Materi<textarea id="formMateri" rows="3" placeholder="Materi yang dipelajari"></textarea></label>
                 <label class="form-field">Catatan (opsional)<textarea id="formCatatan" rows="2" placeholder="Catatan tambahan"></textarea></label>
-                <div class="dialog-actions"><a class="secondary-button link-button" href="rekap-bimbingan.html">Kembali ke rekap</a><button class="primary-button" id="saveKbmButton" type="submit">Simpan KBM</button></div>
+                <div class="dialog-actions"><button class="primary-button" id="saveKbmButton" type="submit">Simpan KBM</button></div>
             </form>
         </main>
     </div>
     <dialog id="timeDialog" class="time-dialog"><div class="time-picker"><div class="time-picker-head"><div class="time-picker-caption" id="timePickerCaption">Pilih jam</div><div class="time-preview"><button type="button" id="hourPreview" class="active">--</button><span>:</span><button type="button" id="minutePreview">--</button></div></div><div class="clock-face" id="clockFace" aria-label="Dial pemilihan waktu"><div class="clock-hand" id="clockHand"></div><div class="clock-center"></div><div id="clockNumbers"></div></div><div class="time-picker-actions"><button type="button" class="secondary-button" data-close-time>Batal</button><button type="button" class="primary-button" id="confirmTime">Selesai</button></div></div></dialog>
     <script src="assets/js/kbm-input.js"></script>
+<footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
 </body>
 </html>

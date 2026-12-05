@@ -1,6 +1,7 @@
 DirectoryIndex dashboard.html
 
 RewriteEngine On
+RewriteBase /bimbel-connect/
 
 # Tampilkan URL tanpa ekstensi untuk halaman pembayaran.
 RewriteCond %{THE_REQUEST} \s/+[^\s?]*/pembayaran\.html[\s?] [NC]

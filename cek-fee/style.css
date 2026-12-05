@@ -539,3 +539,25 @@ footer {
 .row-jam-kosong {
     background-color: #FEF3C7 !important;
 }
+
+/* Pastel refresh for the standalone mentoring recap; behavior remains unchanged. */
+:root{--blue:#8066cf;--purple:#a18cdd;--green:#68bd98;--dark:#34324a;--muted:#77758d;--bg:#f7f5ff;--line:#eae7f5;--shadow:0 6px 20px rgba(68,54,112,.06)}
+body{background:var(--bg);color:var(--dark)}
+.page{width:min(1040px,calc(100% - 28px));padding:14px 0 24px}
+.hero{padding:8px 16px 18px}
+.hero .brand{display:none}
+.hero-icon{width:48px;height:48px;border-radius:15px;background:#e9e4fb;color:#6954ac;box-shadow:none;font-size:24px}
+.hero h1{margin:10px 0 5px;font-size:clamp(23px,5vw,32px)}
+.hero p{line-height:1.45}
+.lookup-card,.report-header,.summary-card,.table-wrap{border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow)}
+.lookup-card{padding:20px}
+.card-title>span{background:#eeeaff;color:#6954ac}
+#token{min-height:48px;border-color:var(--line);border-radius:12px;background:#fcfbff;font-size:16px}
+#token:focus{border-color:#9d87e5;box-shadow:0 0 0 3px rgba(128,102,207,.14)}
+#lookupButton{min-height:46px;border-radius:13px;background:#8066cf;box-shadow:0 5px 13px rgba(100,76,171,.17)}
+#lookupButton:hover{background:#7258c1}
+.error-message{border:1px solid #f5d6d1;background:#fff1ee;color:#a44845}
+.report-section{margin-top:16px}.report-header{padding:18px}.total-box{border-radius:14px;background:#f0ecfb;color:#51447d}
+.table-wrap{overflow-x:auto;overscroll-behavior-inline:contain}
+footer.app-footer{border-radius:0}
+@media(max-width:700px){.page{width:calc(100% - 22px);padding-top:10px}.hero{padding:5px 8px 14px}.lookup-card{padding:16px}.report-header{padding:14px}.table-wrap table{min-width:620px}}

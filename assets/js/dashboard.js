@@ -253,9 +253,9 @@
                 });
 
                 const kbmMenu = menuGrid.querySelector("[data-kbm-menu]");
-                if (kbmMenu) kbmMenu.hidden = ![1, 2, 3].includes(Number(staff.level));
+                if (kbmMenu) kbmMenu.hidden = ![1, 2, 3, 4].includes(Number(staff.level));
                 const recapMenu = menuGrid.querySelector("[data-kbm-recap-menu]");
-                if (recapMenu) recapMenu.hidden = ![1, 2, 3].includes(Number(staff.level));
+                if (recapMenu) recapMenu.hidden = ![1, 2, 3, 4].includes(Number(staff.level));
 
                 menuGrid.hidden = false;
 
