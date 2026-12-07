@@ -393,6 +393,53 @@ a {
     flex-wrap: wrap;
 }
 
+.tentor-fee-summary {
+    display: contents;
+}
+.tentor-fee-summary[hidden] { display: none; }
+
+.bonus-summary {
+    background: linear-gradient(135deg, #fff7e8, #fffaf2);
+    border: 1px solid rgba(214, 153, 46, 0.18);
+}
+
+.fee-own-detail {
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+}
+
+.fee-own-detail table {
+    width: 100%;
+    min-width: 760px;
+    border-collapse: collapse;
+}
+
+.fee-own-detail th,
+.fee-own-detail td {
+    padding: 11px 12px;
+    border-bottom: 1px solid rgba(102, 120, 160, 0.12);
+    text-align: left;
+    vertical-align: top;
+    font-size: 12px;
+}
+
+.fee-own-detail th {
+    background: #f7f9ff;
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.fee-own-detail tr:last-child td { border-bottom: 0; }
+.fee-own-detail .bonus-row td { background: #fffaf0; }
+.fee-own-detail .empty-row td { background: #f4f7ff; }
+
+@media (max-width: 768px) {
+    .fee-own-detail { margin: 0 -3px; }
+}
+
 .summary-box,
 .update-box {
     min-width: 190px;

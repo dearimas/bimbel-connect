@@ -83,16 +83,29 @@ CREATE OR REPLACE FUNCTION public.kbm_create(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE actor record; v_tentor varchar; v_code varchar;
+DECLARE actor record; v_tentor varchar; v_code varchar; v_tentor_count integer;
 BEGIN
     SELECT * INTO actor FROM public.kbm_actor();
     IF p_tanggal IS NULL OR p_jam_mulai IS NULL THEN RAISE EXCEPTION 'Tanggal dan jam mulai wajib diisi.'; END IF;
     IF NOT coalesce(actor.is_admin,false) THEN
-        v_tentor := actor.actor_kode;
+        SELECT count(*) INTO v_tentor_count
+          FROM public.master_tentor mt
+         WHERE mt.staff_kode=actor.actor_kode;
+        IF v_tentor_count <> 1 THEN
+            RAISE EXCEPTION 'Akun login belum terhubung secara unik ke data tentor.' USING ERRCODE='42501';
+        END IF;
+        SELECT mt.kode INTO v_tentor
+          FROM public.master_tentor mt
+         WHERE mt.staff_kode=actor.actor_kode;
     ELSE
         v_tentor := p_tentor_kode;
     END IF;
-    IF v_tentor IS NULL OR NOT EXISTS (SELECT 1 FROM public.staff t WHERE t.kode=v_tentor AND t.level IN (1,2)) THEN
+    IF v_tentor IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.master_tentor mt
+          JOIN public.staff t ON t.kode=mt.staff_kode
+         WHERE mt.kode=v_tentor AND t.level IN (1,2)
+    ) THEN
         RAISE EXCEPTION 'Tentor tidak ditemukan.';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM public.master_jenis_bimbingan j WHERE j.kode=p_jenis_kode AND j.aktif=true) THEN
@@ -119,17 +132,42 @@ CREATE OR REPLACE FUNCTION public.kbm_update(
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = ''
 AS $$
-DECLARE actor record; old_row public.kbm%ROWTYPE; v_tentor varchar;
+DECLARE actor record; old_row public.kbm%ROWTYPE; v_tentor varchar; v_tentor_count integer;
 BEGIN
     SELECT * INTO actor FROM public.kbm_actor();
     SELECT * INTO old_row FROM public.kbm WHERE kode=p_kode FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'KBM tidak ditemukan.'; END IF;
-    IF NOT coalesce(actor.is_admin,false) AND (old_row.created_by IS DISTINCT FROM actor.actor_kode OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date <> (now() AT TIME ZONE 'Asia/Jakarta')::date) THEN
+    IF NOT coalesce(actor.is_admin,false) AND (
+        NOT EXISTS (
+            SELECT 1 FROM public.master_tentor mt
+             WHERE mt.kode=old_row.tentor_kode
+               AND mt.staff_kode=actor.actor_kode
+        )
+        OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date
+           <> (now() AT TIME ZONE 'Asia/Jakarta')::date
+    ) THEN
         RAISE EXCEPTION 'Tentor hanya dapat mengubah KBM miliknya pada hari input.' USING ERRCODE='42501';
     END IF;
     IF old_row.batal THEN RAISE EXCEPTION 'KBM yang sudah batal tidak dapat diedit.'; END IF;
-    v_tentor := CASE WHEN actor.is_admin THEN p_tentor_kode ELSE actor.actor_kode END;
-    IF p_tanggal IS NULL OR p_jam_mulai IS NULL OR NOT EXISTS (SELECT 1 FROM public.staff t WHERE t.kode=v_tentor AND t.level IN (1,2)) THEN RAISE EXCEPTION 'Tanggal, jam mulai, dan tentor wajib valid.'; END IF;
+    IF coalesce(actor.is_admin,false) THEN
+        v_tentor := p_tentor_kode;
+    ELSE
+        SELECT count(*) INTO v_tentor_count
+          FROM public.master_tentor mt
+         WHERE mt.staff_kode=actor.actor_kode;
+        IF v_tentor_count <> 1 THEN
+            RAISE EXCEPTION 'Akun login belum terhubung secara unik ke data tentor.' USING ERRCODE='42501';
+        END IF;
+        SELECT mt.kode INTO v_tentor
+          FROM public.master_tentor mt
+         WHERE mt.staff_kode=actor.actor_kode;
+    END IF;
+    IF p_tanggal IS NULL OR p_jam_mulai IS NULL OR NOT EXISTS (
+        SELECT 1
+          FROM public.master_tentor mt
+          JOIN public.staff t ON t.kode=mt.staff_kode
+         WHERE mt.kode=v_tentor AND t.level IN (1,2)
+    ) THEN RAISE EXCEPTION 'Tanggal, jam mulai, dan tentor wajib valid.'; END IF;
     IF NOT EXISTS (SELECT 1 FROM public.master_jenis_bimbingan j WHERE j.kode=p_jenis_kode AND j.aktif=true) OR NOT EXISTS (SELECT 1 FROM public.kelompok_belajar g WHERE g.kode=p_kelompok_kode AND g.aktif=true AND g.jenis_bimbingan_kode=p_jenis_kode) THEN RAISE EXCEPTION 'Jenis atau kelompok tidak aktif/tidak sesuai.'; END IF;
     IF NOT coalesce(p_jam_kosong,false) AND (p_jam_selesai IS NULL OR p_jam_selesai<=p_jam_mulai OR nullif(btrim(p_materi),'') IS NULL) THEN RAISE EXCEPTION 'KBM biasa memerlukan jam selesai dan materi yang valid.'; END IF;
     UPDATE public.kbm SET tanggal=p_tanggal,jam_mulai=p_jam_mulai,jam_selesai=CASE WHEN p_jam_kosong THEN NULL ELSE p_jam_selesai END,kelompok_belajar_kode=p_kelompok_kode,tentor_kode=v_tentor,jam_kosong=coalesce(p_jam_kosong,false),materi=nullif(btrim(p_materi),''),catatan=nullif(btrim(p_catatan),''),updated_at=now(),updated_by=actor.actor_kode WHERE kode=p_kode;
@@ -145,7 +183,15 @@ BEGIN
     SELECT * INTO actor FROM public.kbm_actor();
     SELECT * INTO old_row FROM public.kbm WHERE kode=p_kode FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'KBM tidak ditemukan.'; END IF;
-    IF NOT coalesce(actor.is_admin,false) AND (old_row.created_by IS DISTINCT FROM actor.actor_kode OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date <> (now() AT TIME ZONE 'Asia/Jakarta')::date) THEN RAISE EXCEPTION 'Anda tidak berhak membatalkan KBM ini.' USING ERRCODE='42501'; END IF;
+    IF NOT coalesce(actor.is_admin,false) AND (
+        NOT EXISTS (
+            SELECT 1 FROM public.master_tentor mt
+             WHERE mt.kode=old_row.tentor_kode
+               AND mt.staff_kode=actor.actor_kode
+        )
+        OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date
+           <> (now() AT TIME ZONE 'Asia/Jakarta')::date
+    ) THEN RAISE EXCEPTION 'Anda tidak berhak membatalkan KBM ini.' USING ERRCODE='42501'; END IF;
     UPDATE public.kbm SET batal=true,updated_at=now(),updated_by=actor.actor_kode WHERE kode=p_kode;
 END;
 $$;

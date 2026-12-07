@@ -43,6 +43,19 @@ async function initialize() {
     await Promise.all([loadKinds(), loadTeachers()]);
     bindEvents();
     await loadRows();
+    const editCode = new URLSearchParams(window.location.search).get("edit");
+    if (editCode) {
+        let row = state.rows.find((item) => item.kode === editCode);
+        if (!row) {
+            let query = supabaseClient.from("kbm").select("*").eq("kode", editCode);
+            if (!state.isAdmin) query = query.eq("tentor_kode", state.actor.tentorKode);
+            const { data, error } = await query.maybeSingle();
+            if (error) throw error;
+            row = data;
+        }
+        if (row && !row.batal && canEdit(row)) await openForm(row);
+        else showMessage("KBM tidak ditemukan atau sudah tidak dapat diedit.");
+    }
 }
 
 async function loadKinds() {
@@ -57,22 +70,36 @@ async function loadKinds() {
 }
 
 async function loadTeachers() {
-    // Web memakai staff sebagai sumber profil dan kode akun tentor sama dengan
-    // staff.kode. Jangan query tabel tentor yang tidak tersedia di public schema.
-    let query = supabaseClient.from("staff").select("kode,nama,level").in("level", [1, 2]).order("nama", { ascending: true });
-    if (!state.isAdmin) query = query.eq("kode", state.actor.kode);
-    const { data, error } = await query;
+    let staffQuery = supabaseClient.from("staff").select("kode,nama,level").in("level", [1, 2]).order("nama", { ascending: true });
+    if (!state.isAdmin) staffQuery = staffQuery.eq("kode", state.actor.kode);
+    const { data: staffRows, error: staffError } = await staffQuery;
+    if (staffError) throw staffError;
+    const linkedStaff = staffRows || [];
+    if (!linkedStaff.length) throw new Error("Profil staff tentor tidak ditemukan.");
+    const { data, error } = await supabaseClient.from("master_tentor")
+        .select("kode,staff_kode,nama")
+        .in("staff_kode", linkedStaff.map((item) => item.kode))
+        .order("nama", { ascending: true });
     if (error) throw error;
-    state.teachers = data || [];
+    const staffNames = new Map(linkedStaff.map((item) => [item.kode, item.nama]));
+    state.teachers = (data || []).map((item) => ({
+        ...item,
+        nama: item.nama || staffNames.get(item.staff_kode) || item.kode
+    }));
     state.teachers.forEach((item) => teacherMap.set(item.kode, item.nama));
+    if (!state.isAdmin) {
+        const own = state.teachers.filter((item) => item.staff_kode === state.actor.kode);
+        if (own.length !== 1) throw new Error("Akun login belum terhubung secara unik ke data tentor.");
+        state.actor.tentorKode = own[0].kode;
+    }
     const select = $("formTentor");
     if (state.isAdmin) {
         select.innerHTML = '<option value="">Pilih tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)} (${escapeHtml(t.kode)})</option>`).join("");
         $("filterTentor").innerHTML = '<option value="">Semua tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)}</option>`).join("");
     } else {
-        const own = state.teachers.find((t) => t.kode === state.actor.kode);
-        select.innerHTML = `<option value="${escapeHtml(state.actor.kode)}">${escapeHtml(own?.nama || state.actor.nama)} (${escapeHtml(state.actor.kode)})</option>`;
-        select.value = state.actor.kode;
+        const own = state.teachers.find((t) => t.staff_kode === state.actor.kode);
+        select.innerHTML = `<option value="${escapeHtml(own.kode)}">${escapeHtml(own.nama)} (${escapeHtml(own.kode)})</option>`;
+        select.value = own.kode;
         select.disabled = true;
     }
 }
@@ -98,7 +125,7 @@ async function loadRows() {
     $("listState").hidden = false; $("listState").textContent = "Memuat data KBM...";
     $("desktopTableWrap").hidden = true; $("kbmCards").innerHTML = "";
     let query = supabaseClient.from("kbm").select("*").order("tanggal", { ascending: false }).order("jam_mulai", { ascending: true }).limit(1000);
-    if (!state.isAdmin) query = query.eq("tentor_kode", state.actor.kode);
+    if (!state.isAdmin) query = query.eq("tentor_kode", state.actor.tentorKode);
     const { data, error } = await query;
     if (error) { $("listState").textContent = "Daftar KBM tidak dapat dimuat."; showMessage(getErrorMessage(error)); return; }
     state.rows = data || [];
@@ -115,7 +142,7 @@ async function loadFilterGroups() {
 
 function canEdit(row) {
     if (state.isAdmin) return true;
-    if (row.created_by !== state.actor.kode) return false;
+    if (row.tentor_kode !== state.actor.tentorKode || !row.created_at) return false;
     const createdDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(row.created_at));
     return createdDay === localToday();
 }
@@ -161,7 +188,7 @@ function resetForm() {
     $("kbmForm").reset(); $("formCode").value = ""; $("formDate").value = localToday(); $("formJenis").value = "";
     $("formKelompok").innerHTML = '<option value="">Pilih jenis terlebih dahulu</option>'; $("formKelompok").disabled = true;
     $("formStart").value = ""; $("formEnd").value = ""; $("startTimeButton").textContent = "Pilih jam"; $("endTimeButton").textContent = "Pilih jam";
-    if (!state.isAdmin) { $("formTentor").value = state.actor.kode; $("formTentor").disabled = true; } else $("formTentor").disabled = false;
+    if (!state.isAdmin) { $("formTentor").value = state.actor.tentorKode; $("formTentor").disabled = true; } else $("formTentor").disabled = false;
     $("formMessage").textContent = ""; applyEmptyRules();
 }
 function applyEmptyRules() {

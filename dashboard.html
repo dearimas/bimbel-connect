@@ -1,297 +1,177 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
-
-<head>
-    <meta charset="UTF-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>Bimbingan Belajar Connect - Dashboard</title>
 
-    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <link rel="icon" type="image/x-icon" href="icon.ico" />
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
-    <link rel="stylesheet" href="assets/css/dashboard.css">
-    <link rel="stylesheet" href="assets/css/dashboard-theme.css">
-</head>
+    <link rel="stylesheet" href="assets/css/dashboard.css" />
+    <link rel="stylesheet" href="assets/css/dashboard-theme.css" />
+  </head>
 
-<body class="dashboard-page">
-
+  <body class="dashboard-page">
     <div class="page">
-
-        <!-- =========================
+      <!-- =========================
          HEADER
     ========================== -->
 
-        <header class="top-section">
+      <header class="top-section">
+        <div class="top-content">
+          <div class="brand-row">
+            <div class="brand">
+              <img src="icon.ico" alt="Bimbel Connect" />
 
-            <div class="top-content">
-
-                <div class="brand-row">
-
-                    <div class="brand">
-
-                        <img src="icon.ico" alt="Bimbel Connect">
-
-                        <span>Bimbingan Belajar Connect</span>
-
-                    </div>
-
-                    <button class="logout-top" id="logoutButtonTop">
-                        Keluar
-                    </button>
-
-                </div>
-
-
-                <div class="profile">
-
-                    <div class="avatar">
-                        👤
-                    </div>
-
-                    <div class="profile-info">
-
-                        <div class="welcome">
-                            Selamat datang kembali 👋
-                        </div>
-
-                        <h1 class="profile-name" id="staffName">
-                            Memuat...
-                        </h1>
-
-                        <div class="profile-detail" id="staffDetail">
-                            Memuat data staff...
-                        </div>
-
-                    </div>
-
-                </div>
-
+              <span>Bimbingan Belajar Connect</span>
             </div>
 
-        </header>
+            <button class="logout-top" id="logoutButtonTop">Keluar</button>
+          </div>
 
+          <div class="profile">
+            <div class="avatar">👤</div>
 
-        <!-- =========================
+            <div class="profile-info">
+              <div class="welcome">Selamat datang kembali 👋</div>
+
+              <h1 class="profile-name" id="staffName">Memuat...</h1>
+
+              <div class="profile-detail" id="staffDetail">
+                Memuat data staff...
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- =========================
          MAIN CONTENT
     ========================== -->
 
-        <main class="content">
+      <main class="content">
+        <h2 class="section-title">Menu Utama</h2>
 
-            <h2 class="section-title">
-                Menu Utama
-            </h2>
+        <p class="section-subtitle">Pilih menu yang ingin kamu buka.</p>
 
-            <p class="section-subtitle">
-                Pilih menu yang ingin kamu buka.
-            </p>
+        <div class="menu-grid" id="menuGrid" hidden>
+          <!-- Pembayaran -->
 
+          <a href="pembayaran.html" class="menu-card payment">
+            <div class="menu-icon">💳</div>
 
-            <div class="menu-grid" id="menuGrid" hidden>
+            <h3>Pembayaran</h3>
 
-                <!-- Pembayaran -->
+            <p>Input dan kelola transaksi pembayaran siswa.</p>
 
-                <a href="pembayaran.html" class="menu-card payment">
+            <div class="menu-arrow">→</div>
+          </a>
 
-                    <div class="menu-icon">
-                        💳
-                    </div>
+          <!-- Laporan Pembayaran -->
 
-                    <h3>
-                        Pembayaran
-                    </h3>
+          <a href="laporan-pembayaran.html" class="menu-card payment-report">
+            <div class="menu-icon">📊</div>
 
-                    <p>
-                        Input dan kelola transaksi
-                        pembayaran siswa.
-                    </p>
+            <h3>Laporan Pembayaran</h3>
 
-                    <div class="menu-arrow">
-                        →
-                    </div>
+            <p>Lihat rekap dan laporan pembayaran siswa.</p>
 
-                </a>
+            <div class="menu-arrow">→</div>
+          </a>
 
+          <!-- Pengeluaran -->
 
-                <!-- Laporan Pembayaran -->
+          <a href="pengeluaran.html" class="menu-card expense">
+            <div class="menu-icon">💸</div>
 
-                <a href="laporan-pembayaran.html" class="menu-card payment-report">
+            <h3>Pengeluaran</h3>
 
-                    <div class="menu-icon">
-                        📊
-                    </div>
+            <p>Catat dan kelola pengeluaran bimbel.</p>
 
-                    <h3>
-                        Laporan Pembayaran
-                    </h3>
+            <div class="menu-arrow">→</div>
+          </a>
 
-                    <p>
-                        Lihat rekap dan laporan
-                        pembayaran siswa.
-                    </p>
+          <!-- Laporan Pengeluaran -->
 
-                    <div class="menu-arrow">
-                        →
-                    </div>
+          <a href="laporan-pengeluaran.html" class="menu-card expense-report">
+            <div class="menu-icon">📋</div>
 
-                </a>
+            <h3>Laporan Pengeluaran</h3>
 
+            <p>Pantau dan rekap seluruh pengeluaran.</p>
 
-                <!-- Pengeluaran -->
+            <div class="menu-arrow">→</div>
+          </a>
 
-                <a href="pengeluaran.html" class="menu-card expense">
+          <!-- Fee Tentor -->
 
-                    <div class="menu-icon">
-                        💸
-                    </div>
+          <a href="laporan-fee-tentor.html" class="menu-card teacher-fee">
+            <div class="menu-icon">👨‍🏫</div>
 
-                    <h3>
-                        Pengeluaran
-                    </h3>
+            <h3>Laporan Fee Tentor</h3>
 
-                    <p>
-                        Catat dan kelola
-                        pengeluaran bimbel.
-                    </p>
+            <p>Lihat perhitungan dan laporan fee tentor.</p>
 
-                    <div class="menu-arrow">
-                        →
-                    </div>
+            <div class="menu-arrow">→</div>
+          </a>
 
-                </a>
+          <a href="kbm.html" class="menu-card payment" data-kbm-menu>
+            <div class="menu-icon">📚</div>
 
+            <h3>KBM</h3>
 
-                <!-- Laporan Pengeluaran -->
+            <p>Input proses belajar mengajar.</p>
 
-                <a href="laporan-pengeluaran.html" class="menu-card expense-report">
+            <div class="menu-arrow">→</div>
+          </a>
 
-                    <div class="menu-icon">
-                        📋
-                    </div>
+          <a
+            href="rekap-bimbingan.html"
+            class="menu-card expense-report"
+            data-kbm-recap-menu
+          >
+            <div class="menu-icon">📋</div>
 
-                    <h3>
-                        Laporan Pengeluaran
-                    </h3>
+            <h3>Rekap Bimbingan</h3>
 
-                    <p>
-                        Pantau dan rekap seluruh
-                        pengeluaran.
-                    </p>
+            <p>Laporan rangkuman sesi dan detail kegiatan mentoring Anda.</p>
 
-                    <div class="menu-arrow">
-                        →
-                    </div>
+            <div class="menu-arrow">→</div>
+          </a>
 
-                </a>
+          <a href="laporan-fee-tentor.html" class="menu-card teacher-fee">
+            <div class="menu-icon">👨‍🏫</div>
 
+            <h3>Estimasi Fee</h3>
 
-                <!-- Fee Tentor -->
+            <p>Laporan estimasi honorarium tentor.</p>
 
-                <a href="laporan-fee-tentor.html" class="menu-card teacher-fee">
+            <div class="menu-arrow">→</div>
+          </a>
+        </div>
 
-                    <div class="menu-icon">
-                        👨‍🏫
-                    </div>
-
-                    <h3>
-                        Laporan Fee Tentor
-                    </h3>
-
-                    <p>
-                        Lihat perhitungan dan
-                        laporan fee tentor.
-                    </p>
-
-                    <div class="menu-arrow">
-                        →
-                    </div>
-
-                </a>
-
-                <a href="kbm.html" class="menu-card payment" data-kbm-menu>
-
-                    <div class="menu-icon">
-                        📚
-                    </div>
-
-                    <h3>
-                        KBM
-                    </h3>
-
-                    <p>
-                        Input proses belajar mengajar.
-                    </p>
-
-                    <div class="menu-arrow">
-                        →
-                    </div>
-
-                </a>
-
-                <a href="rekap-bimbingan.html" class="menu-card expense-report" data-kbm-recap-menu>
-
-                    <div class="menu-icon">
-                        📋
-                    </div>
-
-                    <h3>
-                        Rekap Bimbingan
-                    </h3>
-
-                    <p>
-                        Laporan rangkuman sesi dan detail kegiatan mentoring Anda.
-                    </p>
-
-                    <div class="menu-arrow">
-                        →
-                    </div>
-
-                </a>
-
-                <a href="laporan-fee-tentor.html" class="menu-card teacher-fee" data-level-2-only hidden>
-
-                    <div class="menu-icon">
-                        👨‍🏫
-                    </div>
-
-                    <h3>
-                        Estimasi Fee
-                    </h3>
-
-                    <p>
-                        Laporan estimasi honorarium tentor.
-                    </p>
-
-                    <div class="menu-arrow">
-                        →
-                    </div>
-
-                </a>
-
-            </div>
-
-
-            <div class="info-card">
-
-                <div class="info-title">
-                    📚 Bimbel Connect
-                </div>
-
-                <p class="info-text">
-                    Kelola administrasi bimbingan belajar
-                    dengan lebih mudah, rapi, dan terhubung.
-                </p>
-
-            </div>
-
-        </main>
-        <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
-
+        <div class="info-card">
+          <div class="info-title">📚 Bimbel Connect</div>
+
+          <p class="info-text">
+            Kelola administrasi bimbingan belajar dengan lebih mudah, rapi, dan
+            terhubung.
+          </p>
+        </div>
+      </main>
+      <footer class="app-footer">
+        <img src="icon.ico" alt="" /><span>Bimbingan Belajar Connect</span>
+      </footer>
     </div>
 
-
     <script src="assets/js/dashboard.js"></script>
-</body>
-
+  </body>
 </html>

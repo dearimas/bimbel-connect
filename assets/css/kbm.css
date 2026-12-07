@@ -7,3 +7,13 @@
 @media(max-width:760px){.recap-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.recap-summary .summary-card:last-child{grid-column:span 2}.desktop-table-wrap:has(.recap-table){display:none}.recap-cards:not([hidden]){display:grid}.date-range-panel{grid-template-columns:1fr}.date-range-panel>#applyRange{width:100%}}
 
 .internal-page .clock-number{width:44px;height:44px;min-width:44px;min-height:44px;margin:-22px 0 0 -22px;padding:0;line-height:1}
+
+.recap-summary{grid-template-columns:repeat(3,minmax(0,1fr))}
+.recap-table{min-width:1450px}
+.recap-content .desktop-table-wrap{overflow-x:auto}
+.recap-table .cancelled-row{background:#fff5f4}
+.recap-table .cancelled-row td:first-child{border-left:4px solid #e87255}
+.recap-badge.cancelled{color:#a33b3b;background:#ffe3e0}
+.recap-card.cancelled-card{border-left:4px solid #e87255;background:#fff7f4}
+.recap-card .small-action{display:inline-flex;align-items:center;text-decoration:none}
+@media(max-width:760px){.recap-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.recap-summary .summary-card:last-child{grid-column:auto}}

@@ -60,6 +60,17 @@ const detailTableBody =
 const detailTotal =
     document.getElementById("detailTotal");
 
+const tentorFeeSummary =
+    document.getElementById("tentorFeeSummary");
+const totalKbmFeeElement =
+    document.getElementById("totalKbmFee");
+const totalBonusFeeElement =
+    document.getElementById("totalBonusFee");
+const totalFeeLabel =
+    document.getElementById("totalFeeLabel");
+let currentReportMode = "admin";
+let currentStaffLevel = null;
+
 
 // =========================================================
 // FORMAT RUPIAH
@@ -291,6 +302,47 @@ async function fetchReportData(
         : [];
 }
 
+async function fetchTentorReport(startDate, endDate) {
+    const { data, error } = await supabaseClient.rpc(
+        "laporan_fee_tentor_saya",
+        {
+            p_tanggal_awal: startDate,
+            p_tanggal_akhir: endDate
+        }
+    );
+    if (error) throw error;
+    return data;
+}
+
+function renderTentorReport(data, startDate, endDate) {
+    if (!data || !Array.isArray(data.detail_kbm) || !Array.isArray(data.detail_bonus) ||
+        data.total_fee_kbm === undefined || data.total_bonus === undefined ||
+        data.total_estimasi_fee === undefined) {
+        throw new Error("Format jawaban RPC laporan fee tentor tidak sesuai.");
+    }
+    const rows = [...data.detail_kbm, ...data.detail_bonus].sort((a, b) =>
+        String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.kode).localeCompare(String(b.kode))
+    );
+    currentReportMode = "tentor";
+    tentorFeeSummary.hidden = false;
+    totalFeeLabel.textContent = "Total Estimasi Fee";
+    totalFeeElement.textContent = formatRupiah(data.total_estimasi_fee);
+    totalKbmFeeElement.textContent = formatRupiah(data.total_fee_kbm);
+    totalBonusFeeElement.textContent = formatRupiah(data.total_bonus);
+    lastUpdateElement.textContent = formatDateTime(data.last_update);
+    updatePeriodeLabel(startDate, endDate);
+
+    if (!rows.length) {
+        reportContainer.innerHTML = '<div class="empty-state">Belum ada KBM atau bonus pada periode ini.</div>';
+        return;
+    }
+    reportContainer.innerHTML = `<div class="fee-own-detail"><table><thead><tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Kode</th><th>Kelompok / siswa</th><th>Keterangan</th><th>Materi</th><th>Fee</th><th>Tipe</th></tr></thead><tbody>${rows.map((row, index) => {
+        const bonus = row.tipe === "bonus";
+        const rowClass = bonus ? "bonus-row" : row.jam_kosong ? "empty-row" : "";
+        return `<tr class="${rowClass}"><td>${index + 1}</td><td>${formatDate(row.tanggal)}</td><td>${escapeHtml(row.jenis_bimbingan || "-")}</td><td>${escapeHtml(row.kode || "-")}</td><td>${escapeHtml(row.siswa || "-")}</td><td>${escapeHtml(row.keterangan || "-")}</td><td>${escapeHtml(row.materi || "-")}</td><td>${formatRupiah(row.fee)}</td><td><span class="type-badge ${bonus ? "bonus" : ""}">${bonus ? "Bonus" : row.jam_kosong ? "Jam kosong" : "KBM"}</span></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+}
+
 
 // =========================================================
 // GROUP BY TENTOR
@@ -424,6 +476,10 @@ function groupByTentor(rows) {
 // =========================================================
 
 function renderRows(rows) {
+
+    currentReportMode = "admin";
+    tentorFeeSummary.hidden = true;
+    totalFeeLabel.textContent = "Total Fee";
 
     if (!rows.length) {
 
@@ -1155,20 +1211,26 @@ async function loadReport() {
         }
 
 
-        const rows =
-            await fetchReportData(
-                startDate,
-                endDate
-            );
+        const email = sessionData.session.user.email;
+        if (!email) throw new Error("Email sesi login tidak tersedia.");
+        const { data: staff, error: staffError } = await supabaseClient
+            .from("staff")
+            .select("level")
+            .eq("email", email)
+            .maybeSingle();
+        if (staffError) throw staffError;
+        if (!staff) throw new Error("Profil staff untuk akun ini tidak ditemukan.");
 
-
-        renderRows(rows);
-
-
-        updatePeriodeLabel(
-            startDate,
-            endDate
-        );
+        currentStaffLevel = Number(staff.level);
+        if ([1, 2].includes(currentStaffLevel)) {
+            currentReportMode = "tentor";
+            const ownReport = await fetchTentorReport(startDate, endDate);
+            renderTentorReport(ownReport, startDate, endDate);
+        } else {
+            const rows = await fetchReportData(startDate, endDate);
+            renderRows(rows);
+            updatePeriodeLabel(startDate, endDate);
+        }
 
 
     } catch (error) {
@@ -1179,12 +1241,17 @@ async function loadReport() {
         );
 
 
-        periodeLabel.textContent =
-            error?.message ||
-            "Terjadi kesalahan saat memuat laporan.";
-
-
-        renderEmptyState();
+        if (currentReportMode === "tentor") {
+            tentorFeeSummary.hidden = true;
+            totalFeeElement.textContent = "—";
+            lastUpdateElement.textContent = "—";
+            reportContainer.innerHTML = '<div class="empty-state">' + escapeHtml(error?.code === "PGRST202" || error?.code === "42883" ? "RPC laporan_fee_tentor_saya belum tersedia. Terapkan SQL manual sebelum laporan digunakan." : error?.message || "Estimasi fee gagal dimuat.") + '</div>';
+        } else {
+            periodeLabel.textContent =
+                error?.message ||
+                "Terjadi kesalahan saat memuat laporan.";
+            renderEmptyState();
+        }
     }
 }
 
