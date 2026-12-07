@@ -33,13 +33,32 @@ async function loadKinds() {
     $("formJenis").innerHTML='<option value="">Pilih jenis bimbingan</option>'+(data||[]).map(k=>`<option value="${esc(k.kode)}">${esc(k.nama)} (${esc(k.kode)})</option>`).join("");
 }
 async function loadTeachers() {
-    let query=supabaseClient.from("staff").select("kode,nama,level").in("level",[1,2]).order("nama",{ascending:true});
-    if(!state.isAdmin) query=query.eq("kode",state.actor.kode);
-    const {data,error}=await query;
-    if(error) throw error;
     const select=$("formTentor");
-    if(state.isAdmin) select.innerHTML='<option value="">Pilih tentor</option>'+(data||[]).map(t=>`<option value="${esc(t.kode)}">${esc(t.nama)} (${esc(t.kode)})</option>`).join("");
-    else { select.innerHTML=`<option value="${esc(state.actor.kode)}">${esc(state.actor.nama)} (${esc(state.actor.kode)})</option>`; select.value=state.actor.kode; select.disabled=true; }
+    if(!state.isAdmin) {
+        const {data:tentor,error}=await supabaseClient.from("master_tentor").select("kode,nama").eq("kode",state.actor.kode).maybeSingle();
+        if(error) throw error;
+        if(!tentor) throw new Error("Akun login belum terhubung secara unik ke data tentor.");
+        state.actor.tentorKode=tentor.kode;
+        teacherMap.set(tentor.kode,tentor.nama||state.actor.nama||tentor.kode);
+        $("ownTentorName").textContent=`${tentor.nama||state.actor.nama||"Tentor"} (${tentor.kode})`;
+        $("formTentorWrap").hidden=true;
+        $("ownTentorWrap").hidden=false;
+        select.innerHTML=`<option value="${esc(tentor.kode)}">${esc(tentor.nama||state.actor.nama||tentor.kode)}</option>`;
+        select.value=tentor.kode;
+        select.disabled=true;
+        return;
+    }
+
+    const {data:staffRows,error:staffError}=await supabaseClient.from("staff").select("kode,nama,level").in("level",[1,2]).order("nama",{ascending:true});
+    if(staffError) throw staffError;
+    const staffList=staffRows||[];
+    const {data:tentors,error:tentorError}=await supabaseClient.from("master_tentor").select("kode,nama").in("kode",staffList.map(item=>item.kode)).order("nama",{ascending:true});
+    if(tentorError) throw tentorError;
+    const names=new Map(staffList.map(item=>[item.kode,item.nama]));
+    const options=(tentors||[]).map(item=>({kode:item.kode,nama:item.nama||names.get(item.kode)||item.kode}));
+    options.forEach(item=>teacherMap.set(item.kode,item.nama));
+    select.innerHTML='<option value="">Pilih tentor</option>'+options.map(t=>`<option value="${esc(t.kode)}">${esc(t.nama)} (${esc(t.kode)})</option>`).join("");
+    select.disabled=false;
 }
 async function loadGroups(kind) {
     const select=$("formKelompok"); select.disabled=true; select.innerHTML='<option value="">Memuat kelompok...</option>';
@@ -52,7 +71,8 @@ async function loadGroups(kind) {
 function applyEmptyRules(){const empty=$("formJamKosong").checked;$("formEnd").required=!empty;$("formMateri").required=!empty;if(empty){$("formEnd").value="";$("endTimeButton").textContent="Opsional";}else if(!$("formEnd").value)$("endTimeButton").textContent="Pilih jam";}
 async function validateInput(){
     const date=$("formDate").value,kind=$("formJenis").value,groupCode=$("formKelompok").value,tentor=$("formTentor").value,start=$("formStart").value,end=$("formEnd").value,empty=$("formJamKosong").checked,materi=$("formMateri").value.trim();
-    if(!date||!kind||!groupCode||!tentor||!start)return "Tanggal, jenis, kelompok, tentor, dan jam mulai wajib diisi.";
+    if(!allowedKbmDate(date)){rejectInvalidDate();return KBM_DATE_ERROR;}
+    if(!kind||!groupCode||(state.isAdmin&&!tentor)||(!state.isAdmin&&!state.actor.tentorKode)||!start)return "Lengkapi tanggal, jenis, kelompok, tentor, dan jam mulai.";
     const group=state.groups.find(g=>g.kode===groupCode);if(!group||!group.aktif||group.jenis_bimbingan_kode!==kind)return "Kelompok tidak aktif atau tidak sesuai jenis bimbingan.";
     if(!empty&&(!end||!materi))return "Jam selesai dan materi wajib diisi untuk KBM biasa.";
     if(end&&end<=start)return "Jam selesai harus lebih besar daripada jam mulai.";
@@ -62,13 +82,14 @@ async function validateInput(){
 async function submitInput(event){
     event.preventDefault(); const submit=$("saveKbmButton"); $("formMessage").textContent=""; $("pageMessage").textContent="";
     let validation;try{validation=await validateInput();}catch(error){$("formMessage").textContent=friendlyError(error);return;}if(validation){$("formMessage").textContent=validation;return;}
-    const empty=$("formJamKosong").checked;const args={p_tanggal:$("formDate").value,p_jenis_kode:$("formJenis").value,p_kelompok_kode:$("formKelompok").value,p_tentor_kode:$("formTentor").value,p_jam_mulai:$("formStart").value,p_jam_selesai:empty?null:$("formEnd").value,p_jam_kosong:empty,p_materi:$("formMateri").value.trim()||null,p_catatan:$("formCatatan").value.trim()||null};
+    const empty=$("formJamKosong").checked;const args={p_tanggal:$("formDate").value,p_jenis_kode:$("formJenis").value,p_kelompok_kode:$("formKelompok").value,p_tentor_kode:state.isAdmin?$("formTentor").value:null,p_jam_mulai:$("formStart").value,p_jam_selesai:empty?null:$("formEnd").value,p_jam_kosong:empty,p_materi:$("formMateri").value.trim()||null,p_catatan:$("formCatatan").value.trim()||null};
     submit.disabled=true;submit.textContent="Menyimpan...";
-    try{const {data,error}=await supabaseClient.rpc("kbm_create",args);if(error)throw error;$("pageMessage").textContent=`KBM ${data||""} berhasil disimpan.`;$("kbmForm").reset();$("formDate").value=todayJakarta();$("formKelompok").innerHTML='<option value="">Pilih jenis terlebih dahulu</option>';$("formKelompok").disabled=true;$("formStart").value="";$("formEnd").value="";$("startTimeButton").textContent="Pilih jam";$("endTimeButton").textContent="Pilih jam";if(!state.isAdmin){$("formTentor").value=state.actor.kode;$("formTentor").disabled=true;}applyEmptyRules();window.scrollTo({top:0,behavior:"smooth"});}
+    try{const {data,error}=await supabaseClient.rpc("kbm_create",args);if(error)throw error;$("pageMessage").textContent=`KBM ${data||""} berhasil disimpan.`;$("kbmForm").reset();setDateBounds();$("formDate").value=todayJakarta();$("formKelompok").innerHTML='<option value="">Pilih jenis terlebih dahulu</option>';$("formKelompok").disabled=true;$("formStart").value="";$("formEnd").value="";$("startTimeButton").textContent="Pilih jam";$("endTimeButton").textContent="Pilih jam";applyEmptyRules();window.scrollTo({top:0,behavior:"smooth"});}
     catch(error){$("formMessage").textContent=friendlyError(error);}finally{submit.disabled=false;submit.textContent="Simpan KBM";}
 }
 function bindInput(){
     $("formJenis").addEventListener("change",e=>{ $("formKelompok").value="";loadGroups(e.target.value); });
+    $("formDate").addEventListener("change",()=>{ if(!allowedKbmDate($("formDate").value))rejectInvalidDate();else $("formMessage").textContent=""; });
     $("formJamKosong").addEventListener("change",applyEmptyRules);$("kbmForm").addEventListener("submit",submitInput);
     $("startTimeButton").addEventListener("click",()=>openTimePicker("startTimeButton","formStart"));$("endTimeButton").addEventListener("click",()=>openTimePicker("endTimeButton","formEnd"));
     document.querySelector("[data-close-time]").addEventListener("click",()=>$("timeDialog").close());
