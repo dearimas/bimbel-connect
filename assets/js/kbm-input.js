@@ -6,7 +6,12 @@ const $ = (id) => document.getElementById(id);
 const state = { actor: null, isAdmin: false, groups: [] };
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const todayJakarta = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
-function friendlyError(error) { const message = error?.message || "Terjadi kesalahan."; if (/function .* does not exist|could not find the function/i.test(message)) return "RPC penyimpanan KBM belum dipasang di database."; if (/duplicate|ux_kbm_jadwal_aktif/i.test(message)) return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar."; return message; }
+const KBM_DATE_ERROR = "Tanggal KBM hanya dapat diinput untuk hari ini atau maksimal 2 hari sebelumnya. Tanggal masa depan tidak diperbolehkan.";
+function shiftDate(isoDate, days) { const date = new Date(`${isoDate}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); }
+function allowedKbmDate(isoDate) { const today = todayJakarta(); return Boolean(isoDate) && isoDate >= shiftDate(today, -2) && isoDate <= today; }
+function setDateBounds() { const today = todayJakarta(); $("formDate").min = shiftDate(today, -2); $("formDate").max = today; }
+function rejectInvalidDate() { $("formMessage").textContent = KBM_DATE_ERROR; $("formDate").value = todayJakarta(); }
+function friendlyError(error) { const message = error?.message || "Terjadi kesalahan."; if (/tanggal kbm hanya dapat diinput|tanggal.*lebih dari dua hari|tanggal.*masa depan/i.test(message)) return KBM_DATE_ERROR; if (/akun login belum terhubung secara unik ke data tentor|tentor.*tidak ditemukan/i.test(message)) return "Akun login belum terhubung secara unik ke data tentor. Periksa pemetaan staff dan master_tentor."; if (/function .* does not exist|could not find the function/i.test(message)) return "RPC penyimpanan KBM belum dipasang di database."; if (/duplicate|ux_kbm_jadwal_aktif/i.test(message)) return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar."; return message; }
 
 async function initInput() {
     const { data:{session}, error:sessionError } = await supabaseClient.auth.getSession();
@@ -18,6 +23,7 @@ async function initInput() {
     state.actor=staff; state.isAdmin=[3,4].includes(Number(staff.level));
     $("profileDetail").textContent=`${staff.nama || "Staff"} · ${staff.kode}`;
     await Promise.all([loadKinds(),loadTeachers()]);
+    setDateBounds();
     $("formDate").value=todayJakarta();
     bindInput();
 }
