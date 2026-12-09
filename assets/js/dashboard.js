@@ -239,7 +239,7 @@
                     menuGrid.querySelectorAll("[data-level-2-only]");
 
                 const existingMenus =
-                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu])");
+                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-estimasi-fee-menu])");
 
                 const isLevelTwo =
                     Number(staff.level) === 2;

@@ -1,6 +1,7 @@
 -- DRAF UNTUK DITINJAU. JANGAN JALANKAN SEBELUM ROLE staff.level, RLS, dan
 -- kecocokan email Supabase Auth dengan staff.email dipastikan.
 -- Asumsi sementara mengikuti web: staff.level = 3/4 memiliki hak admin; level 1/2 tentor.
+-- Akun tentor dipetakan melalui master_tentor.staff_kode; kbm.tentor_kode menyimpan master_tentor.kode.
 -- Tidak mengubah tabel existing. Semua operasi perubahan KBM lewat RPC.
 
 -- Pra-pemeriksaan wajib: selesaikan duplikasi jadwal sebelum membuat index.
@@ -40,8 +41,17 @@ BEGIN
     SELECT count(*) INTO staff_match_count
       FROM public.staff s
      WHERE lower(s.email) = claim_email;
-    IF staff_match_count <> 1 THEN
-        RAISE EXCEPTION 'Profil staff tidak ditemukan atau email login tidak unik.' USING ERRCODE = '42501';
+    IF staff_match_count = 0 THEN
+        RAISE EXCEPTION 'Email sesi login tidak cocok dengan staff.email.' USING ERRCODE = '42501';
+    ELSIF staff_match_count > 1 THEN
+        RAISE EXCEPTION 'Email sesi login cocok dengan lebih dari satu baris staff.' USING ERRCODE = '42501';
+    END IF;
+    IF EXISTS (
+        SELECT 1 FROM public.staff s
+         WHERE lower(s.email) = claim_email
+           AND nullif(btrim(s.kode), '') IS NULL
+    ) THEN
+        RAISE EXCEPTION 'Kode staff untuk email sesi login kosong.' USING ERRCODE = '42501';
     END IF;
     RETURN QUERY
     SELECT s.kode, (s.level IN (3, 4))
@@ -96,25 +106,27 @@ BEGIN
     IF p_tanggal IS NULL OR p_jam_mulai IS NULL THEN RAISE EXCEPTION 'Tanggal dan jam mulai wajib diisi.'; END IF;
     v_today := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
     IF p_tanggal < v_today - 2 OR p_tanggal > v_today THEN
-        RAISE EXCEPTION 'Tanggal KBM hanya dapat diinput untuk hari ini atau maksimal 2 hari sebelumnya. Tanggal masa depan tidak diperbolehkan.' USING ERRCODE='22007';
+        RAISE EXCEPTION 'Tanggal KBM hanya boleh hari ini atau maksimal 2 hari sebelumnya. Tanggal dikembalikan ke hari ini.' USING ERRCODE='22007';
     END IF;
     IF NOT coalesce(actor.is_admin,false) THEN
         SELECT count(*) INTO v_tentor_count
           FROM public.master_tentor mt
-         WHERE mt.kode::text=actor.actor_kode::text;
-        IF v_tentor_count <> 1 THEN
-            RAISE EXCEPTION 'Akun login belum terhubung secara unik ke data tentor.' USING ERRCODE='42501';
+         WHERE mt.staff_kode::text=actor.actor_kode::text;
+        IF v_tentor_count = 0 THEN
+            RAISE EXCEPTION 'Pemetaan tentor tidak ditemukan: master_tentor.staff_kode tidak cocok dengan staff.kode akun login.' USING ERRCODE='42501';
+        ELSIF v_tentor_count > 1 THEN
+            RAISE EXCEPTION 'Pemetaan tentor tidak unik: lebih dari satu master_tentor.staff_kode cocok dengan staff.kode akun login.' USING ERRCODE='42501';
         END IF;
         SELECT mt.kode INTO v_tentor
           FROM public.master_tentor mt
-         WHERE mt.kode::text=actor.actor_kode::text;
+         WHERE mt.staff_kode::text=actor.actor_kode::text;
     ELSE
         v_tentor := p_tentor_kode;
     END IF;
     IF v_tentor IS NULL OR NOT EXISTS (
         SELECT 1
           FROM public.master_tentor mt
-          JOIN public.staff t ON t.kode::text=mt.kode::text
+          JOIN public.staff t ON t.kode::text=mt.staff_kode::text
          WHERE mt.kode=v_tentor AND t.level IN (1,2)
     ) THEN
         RAISE EXCEPTION 'Tentor tidak ditemukan.';
@@ -156,7 +168,7 @@ BEGIN
         NOT EXISTS (
             SELECT 1 FROM public.master_tentor mt
              WHERE mt.kode::text=old_row.tentor_kode::text
-               AND mt.kode::text=actor.actor_kode::text
+               AND mt.staff_kode::text=actor.actor_kode::text
         )
         OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date
            <> (now() AT TIME ZONE 'Asia/Jakarta')::date
@@ -169,18 +181,20 @@ BEGIN
     ELSE
         SELECT count(*) INTO v_tentor_count
           FROM public.master_tentor mt
-         WHERE mt.kode::text=actor.actor_kode::text;
-        IF v_tentor_count <> 1 THEN
-            RAISE EXCEPTION 'Akun login belum terhubung secara unik ke data tentor.' USING ERRCODE='42501';
+         WHERE mt.staff_kode::text=actor.actor_kode::text;
+        IF v_tentor_count = 0 THEN
+            RAISE EXCEPTION 'Pemetaan tentor tidak ditemukan: master_tentor.staff_kode tidak cocok dengan staff.kode akun login.' USING ERRCODE='42501';
+        ELSIF v_tentor_count > 1 THEN
+            RAISE EXCEPTION 'Pemetaan tentor tidak unik: lebih dari satu master_tentor.staff_kode cocok dengan staff.kode akun login.' USING ERRCODE='42501';
         END IF;
         SELECT mt.kode INTO v_tentor
           FROM public.master_tentor mt
-         WHERE mt.kode::text=actor.actor_kode::text;
+         WHERE mt.staff_kode::text=actor.actor_kode::text;
     END IF;
     IF p_tanggal IS NULL OR p_jam_mulai IS NULL OR NOT EXISTS (
         SELECT 1
           FROM public.master_tentor mt
-          JOIN public.staff t ON t.kode::text=mt.kode::text
+          JOIN public.staff t ON t.kode::text=mt.staff_kode::text
          WHERE mt.kode=v_tentor AND t.level IN (1,2)
     ) THEN RAISE EXCEPTION 'Tanggal, jam mulai, dan tentor wajib valid.'; END IF;
     IF NOT EXISTS (SELECT 1 FROM public.master_jenis_bimbingan j WHERE j.kode=p_jenis_kode AND j.aktif=true) OR NOT EXISTS (SELECT 1 FROM public.kelompok_belajar g WHERE g.kode=p_kelompok_kode AND g.aktif=true AND g.jenis_bimbingan_kode=p_jenis_kode) THEN RAISE EXCEPTION 'Jenis atau kelompok tidak aktif/tidak sesuai.'; END IF;
@@ -202,7 +216,7 @@ BEGIN
         NOT EXISTS (
             SELECT 1 FROM public.master_tentor mt
              WHERE mt.kode::text=old_row.tentor_kode::text
-               AND mt.kode::text=actor.actor_kode::text
+               AND mt.staff_kode::text=actor.actor_kode::text
         )
         OR (old_row.created_at AT TIME ZONE 'Asia/Jakarta')::date
            <> (now() AT TIME ZONE 'Asia/Jakarta')::date

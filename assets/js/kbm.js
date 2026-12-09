@@ -16,30 +16,41 @@ const formatDate = (value) => value ? dateFmt.format(new Date(`${value}T12:00:00
 const timeText = (value) => value ? String(value).slice(0, 5) : "—";
 const getErrorMessage = (error) => {
     const msg = error?.message || "Terjadi kesalahan.";
-    if (/kbm.*duplicate|duplicate.*kbm|kbm_jadwal/i.test(msg)) return "Jadwal untuk kelompok dan jam mulai tersebut sudah ada.";
+    if (/duplicate|kbm_jadwal|ux_kbm_jadwal_aktif/i.test(msg)) return "Jadwal untuk kelompok dan jam mulai tersebut sudah ada.";
     if (/permission|not allowed|akses ditolak/i.test(msg)) return "Anda tidak memiliki akses untuk melakukan tindakan ini.";
-    if (/function .* does not exist|could not find the function/i.test(msg)) return "Penyimpanan KBM belum aktif. RPC database perlu dipasang terlebih dahulu.";
+    if (error?.code === "PGRST202" || error?.code === "42883" || /function .* does not exist|could not find the function|schema cache/i.test(msg)) return "RPC backend KBM tidak ditemukan. Periksa deployment fungsi RPC.";
     return msg;
 };
 
-async function getStaffProfile(session) {
-    const email = session?.user?.email;
-    if (!email) throw new Error("Email pada sesi login tidak tersedia.");
-    const { data, error } = await supabaseClient.from("staff").select("kode,nama,email,level").eq("email", email).maybeSingle();
+async function getActor() {
+    const { data, error } = await supabaseClient.rpc("kbm_actor");
     if (error) throw error;
-    if (!data) throw new Error("Profil staff untuk akun ini tidak ditemukan.");
-    return data;
+    if (Array.isArray(data) && data.length !== 1) {
+        throw new Error("RPC kbm_actor tidak mengembalikan tepat satu identitas.");
+    }
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.actor_kode || ![2, 3, 4].includes(Number(result.actor_level))) {
+        throw new Error("RPC kbm_actor tidak mengembalikan identitas KBM yang valid.");
+    }
+    if (Number(result.actor_level) === 2 && !result.actor_tentor_kode) {
+        throw new Error("Identitas tentor akun level 2 belum tersedia dari kbm_actor.");
+    }
+    return {
+        kode: result.actor_kode,
+        level: Number(result.actor_level),
+        tentorKode: result.actor_tentor_kode || null
+    };
 }
 
 async function initialize() {
     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
     if (sessionError) throw sessionError;
     if (!session) { window.location.href = "index.html"; return; }
-    state.actor = await getStaffProfile(session);
-    // Level berasal dari staff.level; level 3 admin, level 1/2 non-admin.
+    state.actor = await getActor();
     state.isAdmin = [3, 4].includes(Number(state.actor.level));
-    $("profileDetail").textContent = `${state.actor.nama || "Staff"} · ${state.actor.kode}`;
-    if (state.isAdmin) { $("filterTentorWrap").hidden = false; }
+    $("profileDetail").textContent = `${session.user?.email || "Akun"} · ${state.actor.kode}`;
+    $("formTentorWrap").hidden = !state.isAdmin;
+    $("filterTentorWrap").hidden = !state.isAdmin;
     await Promise.all([loadKinds(), loadTeachers()]);
     bindEvents();
     await loadRows();
@@ -70,38 +81,29 @@ async function loadKinds() {
 }
 
 async function loadTeachers() {
-    let staffQuery = supabaseClient.from("staff").select("kode,nama,level").in("level", [1, 2]).order("nama", { ascending: true });
-    if (!state.isAdmin) staffQuery = staffQuery.eq("kode", state.actor.kode);
-    const { data: staffRows, error: staffError } = await staffQuery;
-    if (staffError) throw staffError;
-    const linkedStaff = staffRows || [];
-    if (!linkedStaff.length) throw new Error("Profil staff tentor tidak ditemukan.");
-    const { data, error } = await supabaseClient.from("master_tentor")
-        .select("kode,staff_kode,nama")
-        .in("staff_kode", linkedStaff.map((item) => item.kode))
-        .order("nama", { ascending: true });
+    const select = $("formTentor");
+    if (!state.isAdmin) {
+        $("formTentorWrap").hidden = true;
+        select.disabled = true;
+        select.innerHTML = "";
+        state.teachers = [];
+        return;
+    }
+
+    $("formTentorWrap").hidden = false;
+    select.disabled = true;
+    select.innerHTML = '<option value="">Memuat tentor...</option>';
+    const { data, error } = await supabaseClient.rpc("kbm_list_active_tentors");
     if (error) throw error;
-    const staffNames = new Map(linkedStaff.map((item) => [item.kode, item.nama]));
-    state.teachers = (data || []).map((item) => ({
-        ...item,
-        nama: item.nama || staffNames.get(item.staff_kode) || item.kode
+    if (!Array.isArray(data)) throw new Error("Format daftar tentor dari kbm_list_active_tentors tidak valid.");
+    state.teachers = data.map((item) => ({
+        kode: item.kode,
+        nama: item.nama || item.kode
     }));
     state.teachers.forEach((item) => teacherMap.set(item.kode, item.nama));
-    if (!state.isAdmin) {
-        const own = state.teachers.filter((item) => item.staff_kode === state.actor.kode);
-        if (own.length !== 1) throw new Error("Akun login belum terhubung secara unik ke data tentor.");
-        state.actor.tentorKode = own[0].kode;
-    }
-    const select = $("formTentor");
-    if (state.isAdmin) {
-        select.innerHTML = '<option value="">Pilih tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)} (${escapeHtml(t.kode)})</option>`).join("");
-        $("filterTentor").innerHTML = '<option value="">Semua tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)}</option>`).join("");
-    } else {
-        const own = state.teachers.find((t) => t.staff_kode === state.actor.kode);
-        select.innerHTML = `<option value="${escapeHtml(own.kode)}">${escapeHtml(own.nama)} (${escapeHtml(own.kode)})</option>`;
-        select.value = own.kode;
-        select.disabled = true;
-    }
+    select.innerHTML = '<option value="">Pilih tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)} (${escapeHtml(t.kode)})</option>`).join("");
+    $("filterTentor").innerHTML = '<option value="">Semua tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)}</option>`).join("");
+    select.disabled = false;
 }
 
 async function loadGroups(kindCode, selectedCode = "") {
@@ -135,7 +137,7 @@ async function loadRows() {
 
 async function loadFilterGroups() {
     const { data, error } = await supabaseClient.from("kelompok_belajar").select("kode,jenis_bimbingan_kode,nama,aktif").order("nama", { ascending: true });
-    if (error) return;
+    if (error) { showMessage(getErrorMessage(error)); return; }
     (data || []).forEach((g) => groupMap.set(g.kode, g));
     $("filterKelompok").innerHTML = '<option value="">Semua kelompok</option>' + (data || []).map((g) => `<option value="${escapeHtml(g.kode)}">${escapeHtml(g.nama)} (${escapeHtml(g.kode)})</option>`).join("");
 }
@@ -188,7 +190,9 @@ function resetForm() {
     $("kbmForm").reset(); $("formCode").value = ""; $("formDate").value = localToday(); $("formJenis").value = "";
     $("formKelompok").innerHTML = '<option value="">Pilih jenis terlebih dahulu</option>'; $("formKelompok").disabled = true;
     $("formStart").value = ""; $("formEnd").value = ""; $("startTimeButton").textContent = "Pilih jam"; $("endTimeButton").textContent = "Pilih jam";
-    if (!state.isAdmin) { $("formTentor").value = state.actor.tentorKode; $("formTentor").disabled = true; } else $("formTentor").disabled = false;
+    $("formDate").disabled = false;
+    $("formJenis").disabled = false;
+    $("formTentor").disabled = !state.isAdmin;
     $("formMessage").textContent = ""; applyEmptyRules();
 }
 function applyEmptyRules() {
@@ -202,6 +206,8 @@ async function openForm(row = null) {
     resetForm(); state.edit = Boolean(row); $("formTitle").textContent = row ? "Edit KBM" : "Tambah KBM";
     if (row) {
         $("formCode").value = row.kode; $("formDate").value = row.tanggal; $("formJenis").value = groupMap.get(row.kelompok_belajar_kode)?.jenis_bimbingan_kode || "";
+        $("formDate").disabled = true;
+        $("formJenis").disabled = true;
         await loadGroups($("formJenis").value, row.kelompok_belajar_kode); $("formTentor").value = row.tentor_kode;
         $("formStart").value = timeText(row.jam_mulai) === "—" ? "" : timeText(row.jam_mulai); $("startTimeButton").textContent = $("formStart").value || "Pilih jam";
         $("formEnd").value = timeText(row.jam_selesai) === "—" ? "" : timeText(row.jam_selesai); $("endTimeButton").textContent = $("formEnd").value || "Pilih jam";
@@ -211,9 +217,10 @@ async function openForm(row = null) {
 }
 
 function validateForm() {
-    const date = $("formDate").value, kind = $("formJenis").value, groupCode = $("formKelompok").value, teacher = $("formTentor").value;
+    const date = $("formDate").value, kind = $("formJenis").value, groupCode = $("formKelompok").value;
+    const teacher = state.isAdmin ? $("formTentor").value : state.actor.tentorKode;
     const start = $("formStart").value, end = $("formEnd").value, empty = $("formJamKosong").checked, material = $("formMateri").value.trim();
-    if (!date || !kind || !groupCode || !teacher || !start) return "Lengkapi tanggal, jenis, kelompok, tentor, dan jam mulai.";
+    if (!date || !kind || !groupCode || (state.isAdmin && !teacher) || (!state.isAdmin && !state.actor.tentorKode) || !start) return "Lengkapi tanggal, jenis, kelompok, tentor, dan jam mulai.";
     const group = state.groups.find((g) => g.kode === groupCode) || groupMap.get(groupCode);
     if (!group || !group.aktif || group.jenis_bimbingan_kode !== kind) return "Kelompok tidak aktif atau tidak sesuai jenis bimbingan.";
     if (!empty && (!end || !material)) return "Jam selesai dan materi wajib diisi untuk KBM biasa.";
@@ -229,7 +236,7 @@ async function saveKbm(event) {
     event.preventDefault();
     const validation = validateForm(); if (validation) { $("formMessage").textContent = validation; return; }
     const code = $("formCode").value, empty = $("formJamKosong").checked;
-    const params = { p_tanggal: $("formDate").value, p_jenis_kode: $("formJenis").value, p_kelompok_kode: $("formKelompok").value, p_tentor_kode: $("formTentor").value, p_jam_mulai: $("formStart").value, p_jam_selesai: empty ? null : $("formEnd").value, p_jam_kosong: empty, p_materi: $("formMateri").value.trim() || null, p_catatan: $("formCatatan").value.trim() || null };
+    const params = { p_tanggal: $("formDate").value, p_jenis_kode: $("formJenis").value, p_kelompok_kode: $("formKelompok").value, p_tentor_kode: state.isAdmin ? $("formTentor").value : null, p_jam_mulai: $("formStart").value, p_jam_selesai: empty ? null : $("formEnd").value, p_jam_kosong: empty, p_materi: $("formMateri").value.trim() || null, p_catatan: $("formCatatan").value.trim() || null };
     const button = $("saveKbmButton"); button.disabled = true; button.textContent = "Menyimpan..."; $("formMessage").textContent = "";
     try {
         const { error } = code ? await supabaseClient.rpc("kbm_update", { ...params, p_kode: code }) : await supabaseClient.rpc("kbm_create", params);
@@ -242,9 +249,14 @@ async function saveKbm(event) {
 async function cancelKbm(code) {
     const row = state.rows.find((item) => item.kode === code);
     if (!row || !canEdit(row) || !window.confirm(`Batalkan KBM ${code}? Data tetap disimpan.`)) return;
-    const { error } = await supabaseClient.rpc("kbm_cancel", { p_kode: code });
-    if (error) { showMessage(getErrorMessage(error)); return; }
-    showMessage("KBM dibatalkan."); await loadRows();
+    try {
+        const { error } = await supabaseClient.rpc("kbm_cancel", { p_kode: code });
+        if (error) throw error;
+        showMessage("KBM dibatalkan.");
+        await loadRows();
+    } catch (error) {
+        showMessage(getErrorMessage(error));
+    }
 }
 
 function openDetail(row) {

@@ -5,27 +5,49 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const state = { actor: null, isAdmin: false, groups: [] };
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
-const todayJakarta = () => new Intl.DateTimeFormat("en-CA", { timeZone:"Asia/Jakarta", year:"numeric", month:"2-digit", day:"2-digit" }).format(new Date());
-const KBM_DATE_ERROR = "Tanggal KBM hanya dapat diinput untuk hari ini atau maksimal 2 hari sebelumnya. Tanggal masa depan tidak diperbolehkan.";
+const todayJakarta = () => { const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).filter(part=>part.type!=="literal").map(part=>[part.type,part.value])); return `${parts.year}-${parts.month}-${parts.day}`; };
+const KBM_DATE_ERROR = "Tanggal KBM hanya boleh hari ini atau maksimal 2 hari sebelumnya. Tanggal dikembalikan ke hari ini.";
 function shiftDate(isoDate, days) { const date = new Date(`${isoDate}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); }
 function allowedKbmDate(isoDate) { const today = todayJakarta(); return Boolean(isoDate) && isoDate >= shiftDate(today, -2) && isoDate <= today; }
 function setDateBounds() { const today = todayJakarta(); $("formDate").min = shiftDate(today, -2); $("formDate").max = today; }
 function rejectInvalidDate() { $("formMessage").textContent = KBM_DATE_ERROR; $("formDate").value = todayJakarta(); }
-function friendlyError(error) { const message = error?.message || "Terjadi kesalahan."; if (/tanggal kbm hanya dapat diinput|tanggal.*lebih dari dua hari|tanggal.*masa depan/i.test(message)) return KBM_DATE_ERROR; if (/akun login belum terhubung secara unik ke data tentor|tentor.*tidak ditemukan/i.test(message)) return "Akun login belum terhubung secara unik ke data tentor. Periksa pemetaan staff dan master_tentor."; if (/function .* does not exist|could not find the function/i.test(message)) return "RPC penyimpanan KBM belum dipasang di database."; if (/duplicate|ux_kbm_jadwal_aktif/i.test(message)) return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar."; return message; }
+function friendlyError(error) { const message = error?.message || "Terjadi kesalahan."; if (error?.code === "PGRST202" || error?.code === "42883" || /function .* does not exist|could not find the function|schema cache/i.test(message)) return "RPC backend KBM tidak ditemukan. Periksa deployment fungsi RPC."; if (/tanggal kbm hanya boleh|tanggal kbm hanya dapat diinput|tanggal.*lebih dari dua hari|tanggal.*masa depan/i.test(message)) return KBM_DATE_ERROR; if (/duplicate|ux_kbm_jadwal_aktif/i.test(message)) return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar."; return message; }
+
+async function loadActor() {
+    const { data, error } = await supabaseClient.rpc("kbm_actor");
+    if (error) throw error;
+    if (Array.isArray(data) && data.length !== 1) {
+        throw new Error("RPC kbm_actor tidak mengembalikan tepat satu identitas.");
+    }
+    const result = Array.isArray(data) ? data[0] : data;
+    if (!result?.actor_kode || ![2, 3, 4].includes(Number(result.actor_level))) {
+        throw new Error("RPC kbm_actor tidak mengembalikan identitas KBM yang valid.");
+    }
+    if (Number(result.actor_level) === 2 && !result.actor_tentor_kode) {
+        throw new Error("Identitas tentor akun level 2 belum tersedia dari kbm_actor.");
+    }
+    return {
+        kode: result.actor_kode,
+        level: Number(result.actor_level),
+        tentorKode: result.actor_tentor_kode || null
+    };
+}
 
 async function initInput() {
-    const { data:{session}, error:sessionError } = await supabaseClient.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session) { location.href = "index.html"; return; }
-    const { data:staff, error } = await supabaseClient.from("staff").select("kode,nama,email,level").eq("email",session.user.email).maybeSingle();
-    if (error) throw error;
-    if (!staff || ![1,2,3,4].includes(Number(staff.level))) throw new Error("Akun tidak memiliki akses KBM.");
-    state.actor=staff; state.isAdmin=[3,4].includes(Number(staff.level));
-    $("profileDetail").textContent=`${staff.nama || "Staff"} · ${staff.kode}`;
-    await Promise.all([loadKinds(),loadTeachers()]);
+    $("saveKbmButton").disabled=true;
+    $("formTentorWrap").hidden=true;
     setDateBounds();
     $("formDate").value=todayJakarta();
     bindInput();
+    const { data:{user}, error:userError } = await supabaseClient.auth.getUser();
+    if (userError) throw userError;
+    if (!user) { location.href = "index.html"; return; }
+    state.actor = await loadActor();
+    state.isAdmin = [3, 4].includes(state.actor.level);
+    $("formTentorWrap").hidden = !state.isAdmin;
+    $("profileDetail").textContent = `${user.email || "Akun"} · ${state.actor.kode}`;
+    await Promise.all([loadKinds(),loadTeachers()]);
+    $("saveKbmButton").disabled=false;
 }
 async function loadKinds() {
     const { data,error }=await supabaseClient.from("master_jenis_bimbingan").select("kode,nama,urutan,aktif").eq("aktif",true).order("urutan",{ascending:true});
@@ -35,29 +57,17 @@ async function loadKinds() {
 async function loadTeachers() {
     const select=$("formTentor");
     if(!state.isAdmin) {
-        const {data:tentor,error}=await supabaseClient.from("master_tentor").select("kode,nama").eq("kode",state.actor.kode).maybeSingle();
-        if(error) throw error;
-        if(!tentor) throw new Error("Akun login belum terhubung secara unik ke data tentor.");
-        state.actor.tentorKode=tentor.kode;
-        teacherMap.set(tentor.kode,tentor.nama||state.actor.nama||tentor.kode);
-        $("ownTentorName").textContent=`${tentor.nama||state.actor.nama||"Tentor"} (${tentor.kode})`;
         $("formTentorWrap").hidden=true;
-        $("ownTentorWrap").hidden=false;
-        select.innerHTML=`<option value="${esc(tentor.kode)}">${esc(tentor.nama||state.actor.nama||tentor.kode)}</option>`;
-        select.value=tentor.kode;
         select.disabled=true;
         return;
     }
 
-    const {data:staffRows,error:staffError}=await supabaseClient.from("staff").select("kode,nama,level").in("level",[1,2]).order("nama",{ascending:true});
-    if(staffError) throw staffError;
-    const staffList=staffRows||[];
-    const {data:tentors,error:tentorError}=await supabaseClient.from("master_tentor").select("kode,nama").in("kode",staffList.map(item=>item.kode)).order("nama",{ascending:true});
-    if(tentorError) throw tentorError;
-    const names=new Map(staffList.map(item=>[item.kode,item.nama]));
-    const options=(tentors||[]).map(item=>({kode:item.kode,nama:item.nama||names.get(item.kode)||item.kode}));
-    options.forEach(item=>teacherMap.set(item.kode,item.nama));
-    select.innerHTML='<option value="">Pilih tentor</option>'+options.map(t=>`<option value="${esc(t.kode)}">${esc(t.nama)} (${esc(t.kode)})</option>`).join("");
+    select.disabled = true;
+    select.innerHTML = '<option value="">Memuat tentor...</option>';
+    const {data:tentors,error}=await supabaseClient.rpc("kbm_list_active_tentors");
+    if(error) throw error;
+    if(!Array.isArray(tentors)) throw new Error("Format daftar tentor dari kbm_list_active_tentors tidak valid.");
+    select.innerHTML='<option value="">Pilih tentor</option>'+tentors.map(t=>`<option value="${esc(t.kode)}">${esc(t.nama || t.kode)} (${esc(t.kode)})</option>`).join("");
     select.disabled=false;
 }
 async function loadGroups(kind) {
@@ -72,7 +82,8 @@ function applyEmptyRules(){const empty=$("formJamKosong").checked;$("formEnd").r
 async function validateInput(){
     const date=$("formDate").value,kind=$("formJenis").value,groupCode=$("formKelompok").value,tentor=$("formTentor").value,start=$("formStart").value,end=$("formEnd").value,empty=$("formJamKosong").checked,materi=$("formMateri").value.trim();
     if(!allowedKbmDate(date)){rejectInvalidDate();return KBM_DATE_ERROR;}
-    if(!kind||!groupCode||(state.isAdmin&&!tentor)||(!state.isAdmin&&!state.actor.tentorKode)||!start)return "Lengkapi tanggal, jenis, kelompok, tentor, dan jam mulai.";
+    if(!state.isAdmin&&!state.actor.tentorKode)return "Pemetaan tentor belum tervalidasi. Muat ulang halaman atau hubungi administrator.";
+    if(!kind||!groupCode||(state.isAdmin&&!tentor)||!start)return "Lengkapi tanggal, jenis, kelompok, tentor, dan jam mulai.";
     const group=state.groups.find(g=>g.kode===groupCode);if(!group||!group.aktif||group.jenis_bimbingan_kode!==kind)return "Kelompok tidak aktif atau tidak sesuai jenis bimbingan.";
     if(!empty&&(!end||!materi))return "Jam selesai dan materi wajib diisi untuk KBM biasa.";
     if(end&&end<=start)return "Jam selesai harus lebih besar daripada jam mulai.";
@@ -85,7 +96,7 @@ async function submitInput(event){
     const empty=$("formJamKosong").checked;const args={p_tanggal:$("formDate").value,p_jenis_kode:$("formJenis").value,p_kelompok_kode:$("formKelompok").value,p_tentor_kode:state.isAdmin?$("formTentor").value:null,p_jam_mulai:$("formStart").value,p_jam_selesai:empty?null:$("formEnd").value,p_jam_kosong:empty,p_materi:$("formMateri").value.trim()||null,p_catatan:$("formCatatan").value.trim()||null};
     submit.disabled=true;submit.textContent="Menyimpan...";
     try{const {data,error}=await supabaseClient.rpc("kbm_create",args);if(error)throw error;$("pageMessage").textContent=`KBM ${data||""} berhasil disimpan.`;$("kbmForm").reset();setDateBounds();$("formDate").value=todayJakarta();$("formKelompok").innerHTML='<option value="">Pilih jenis terlebih dahulu</option>';$("formKelompok").disabled=true;$("formStart").value="";$("formEnd").value="";$("startTimeButton").textContent="Pilih jam";$("endTimeButton").textContent="Pilih jam";applyEmptyRules();window.scrollTo({top:0,behavior:"smooth"});}
-    catch(error){$("formMessage").textContent=friendlyError(error);}finally{submit.disabled=false;submit.textContent="Simpan KBM";}
+    catch(error){if(/tanggal kbm hanya boleh|tanggal kbm hanya dapat diinput/i.test(error?.message||""))rejectInvalidDate();else $("formMessage").textContent=friendlyError(error);}finally{submit.disabled=false;submit.textContent="Simpan KBM";}
 }
 function bindInput(){
     $("formJenis").addEventListener("change",e=>{ $("formKelompok").value="";loadGroups(e.target.value); });
