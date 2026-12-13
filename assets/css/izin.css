@@ -1,0 +1,37 @@
+.izin-content{padding-bottom:44px}
+.izin-form-section,.izin-list-section{margin-bottom:24px}
+.izin-filter{grid-template-columns:1fr}
+.izin-filter .filter-search{grid-column:auto}
+.izin-table{min-width:1050px}
+.izin-table td{max-width:260px;overflow-wrap:anywhere}
+.izin-table .cell-primary{overflow-wrap:anywhere}
+.izin-table .reason-cell{white-space:pre-wrap}
+.izin-cards{display:none;gap:12px}
+.izin-card{padding:16px;border:1px solid #e8eaf2;border-radius:16px;background:#fff;box-shadow:0 8px 22px #2d3c6410}
+.izin-card header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.izin-card h3{margin:0;font-size:15px;overflow-wrap:anywhere}
+.izin-card p{margin:9px 0 0;color:#56627a;font-size:13px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.izin-card .row-actions{margin-top:13px}
+.izin-actions{min-width:180px}
+.refno-result{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:700px;margin:12px auto 0;padding:14px 16px;border:1px solid #bfe7d2;border-radius:14px;background:#effaf4;color:#247a4b}
+.refno-result span,.refno-result strong{display:block}
+.refno-result span{font-size:12px}
+.refno-result strong{margin-top:4px;font-size:16px;letter-spacing:.03em}
+.history-dialog{width:min(100% - 24px,720px)}
+.history-entry{margin:0 0 14px;padding:14px;border:1px solid #e8eaf2;border-radius:14px;background:#fff}
+.history-entry header{display:flex;justify-content:space-between;gap:10px;color:#53617b;font-size:12px}
+.history-entry h3{margin:0;color:#293750;font-size:14px}
+.history-entry p{margin:6px 0 0;color:#78839a;font-size:12px}
+.history-snapshot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.history-snapshot div{padding:9px;border-radius:9px;background:#f6f7fb;min-width:0}
+.history-snapshot strong{display:block;color:#78839a;font-size:10px;text-transform:uppercase}
+.history-snapshot span{display:block;margin-top:4px;color:#293750;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.history-empty{padding:18px;text-align:center;color:#74809a}
+@media(max-width:760px){
+ .izin-content{padding-inline:14px}
+ .izin-title-row .secondary-button{padding-inline:11px}
+ .izin-content .desktop-table-wrap{display:none!important}
+ .izin-cards:not([hidden]){display:grid}
+ .refno-result{align-items:flex-start}
+ .history-snapshot{grid-template-columns:1fr}
+}

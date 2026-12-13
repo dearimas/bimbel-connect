@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { actor: null, isAdmin: false, kinds: [], groups: [], teachers: [], rows: [], edit: false };
+const state = { actor: null, isAdmin: false, kinds: [], groups: [], teachers: [], rows: [], edit: false, editIzinRefno: null };
 const kindNames = new Map();
 const groupMap = new Map();
 const teacherMap = new Map();
@@ -188,6 +188,7 @@ function renderRows() {
 
 function resetForm() {
     $("kbmForm").reset(); $("formCode").value = ""; $("formDate").value = localToday(); $("formJenis").value = "";
+    state.editIzinRefno = null;
     $("formKelompok").innerHTML = '<option value="">Pilih jenis terlebih dahulu</option>'; $("formKelompok").disabled = true;
     $("formStart").value = ""; $("formEnd").value = ""; $("startTimeButton").textContent = "Pilih jam"; $("endTimeButton").textContent = "Pilih jam";
     $("formDate").disabled = false;
@@ -205,6 +206,7 @@ function applyEmptyRules() {
 async function openForm(row = null) {
     resetForm(); state.edit = Boolean(row); $("formTitle").textContent = row ? "Edit KBM" : "Tambah KBM";
     if (row) {
+        state.editIzinRefno = row.izin_refno || null;
         $("formCode").value = row.kode; $("formDate").value = row.tanggal; $("formJenis").value = groupMap.get(row.kelompok_belajar_kode)?.jenis_bimbingan_kode || "";
         $("formDate").disabled = true;
         $("formJenis").disabled = true;
@@ -236,10 +238,13 @@ async function saveKbm(event) {
     event.preventDefault();
     const validation = validateForm(); if (validation) { $("formMessage").textContent = validation; return; }
     const code = $("formCode").value, empty = $("formJamKosong").checked;
+    const izinRefno = $("formIzinRefno")?.value.trim() || state.editIzinRefno || null;
     const params = { p_tanggal: $("formDate").value, p_jenis_kode: $("formJenis").value, p_kelompok_kode: $("formKelompok").value, p_tentor_kode: state.isAdmin ? $("formTentor").value : null, p_jam_mulai: $("formStart").value, p_jam_selesai: empty ? null : $("formEnd").value, p_jam_kosong: empty, p_materi: $("formMateri").value.trim() || null, p_catatan: $("formCatatan").value.trim() || null };
     const button = $("saveKbmButton"); button.disabled = true; button.textContent = "Menyimpan..."; $("formMessage").textContent = "";
     try {
-        const { error } = code ? await supabaseClient.rpc("kbm_update", { ...params, p_kode: code }) : await supabaseClient.rpc("kbm_create", params);
+        const { error } = code
+            ? await supabaseClient.rpc("kbm_update_with_izin", { p_kode: code, p_kelompok_kode: params.p_kelompok_kode, p_tentor_kode: params.p_tentor_kode, p_jam_mulai: params.p_jam_mulai, p_jam_selesai: params.p_jam_selesai, p_jam_kosong: params.p_jam_kosong, p_materi: params.p_materi, p_catatan: params.p_catatan, p_izin_refno: izinRefno })
+            : await supabaseClient.rpc("kbm_create_with_izin", { ...params, p_izin_refno: izinRefno });
         if (error) throw error;
         $("kbmDialog").close(); showMessage("KBM berhasil disimpan."); await loadRows();
     } catch (error) { $("formMessage").textContent = getErrorMessage(error); }
