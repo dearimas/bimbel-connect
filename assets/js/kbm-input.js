@@ -67,7 +67,9 @@ async function loadTeachers() {
     const {data:tentors,error}=await supabaseClient.rpc("kbm_list_active_tentors");
     if(error) throw error;
     if(!Array.isArray(tentors)) throw new Error("Format daftar tentor dari kbm_list_active_tentors tidak valid.");
-    select.innerHTML='<option value="">Pilih tentor</option>'+tentors.map(t=>`<option value="${esc(t.kode)}">${esc(t.nama || t.kode)} (${esc(t.kode)})</option>`).join("");
+    // RPC contract: tentor_kode and tentor_nama. Keep all returned tentors, with or without web accounts.
+    const teachers=tentors.map(t=>({kode:t.tentor_kode ?? t.kode,nama:t.tentor_nama ?? t.nama}));
+    select.innerHTML='<option value="">Pilih tentor</option>'+teachers.map(t=>`<option value="${esc(t.kode)}">${esc(t.nama || t.kode)} (${esc(t.kode)})</option>`).join("");
     select.disabled=false;
 }
 async function loadGroups(kind) {

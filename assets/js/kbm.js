@@ -97,8 +97,8 @@ async function loadTeachers() {
     if (error) throw error;
     if (!Array.isArray(data)) throw new Error("Format daftar tentor dari kbm_list_active_tentors tidak valid.");
     state.teachers = data.map((item) => ({
-        kode: item.kode,
-        nama: item.nama || item.kode
+        kode: item.tentor_kode ?? item.kode,
+        nama: item.tentor_nama ?? item.nama ?? item.tentor_kode ?? item.kode
     }));
     state.teachers.forEach((item) => teacherMap.set(item.kode, item.nama));
     select.innerHTML = '<option value="">Pilih tentor</option>' + state.teachers.map((t) => `<option value="${escapeHtml(t.kode)}">${escapeHtml(t.nama)} (${escapeHtml(t.kode)})</option>`).join("");

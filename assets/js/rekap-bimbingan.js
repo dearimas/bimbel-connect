@@ -1,7 +1,7 @@
 "use strict";
 const SUPABASE_URL="https://ipnoshuvofomxwssamma.supabase.co", SUPABASE_KEY="sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY), $=id=>document.getElementById(id);
-const state={items:[]};
+const state={items:[],kinds:new Map(),groups:new Map(),teachers:new Map()};
 const esc=v=>String(v??"").replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#39;"})[c]);
 function jakartaDate(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit"}).formatToParts(new Date()).filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));const n=Number(p.month),y=Number(p.year);return [p.year+"-"+p.month+"-01",p.year+"-"+p.month+"-"+String(new Date(Date.UTC(y,n,0)).getUTCDate()).padStart(2,"0")];}
 const dateFmt=new Intl.DateTimeFormat("id-ID",{timeZone:"Asia/Jakarta",day:"2-digit",month:"short",year:"numeric"});
@@ -14,7 +14,41 @@ function logDatabaseError(error,category){const detail=String(error?.message||""
 function isMissingRpc(error){return error?.code==="PGRST202"||error?.code==="42883"||/could not find the function|function .*rekap_bimbingan.* does not exist|schema cache/i.test(error?.message||"");}
 function safeErrorMessage(error){if(isMissingRpc(error))return "RPC rekap_bimbingan belum dipasang di database. Silakan hubungi administrator untuk menerapkan fungsi database yang diperlukan.";if(error?.code==="42501")return "Identitas login belum terhubung ke akun tentor atau Anda tidak memiliki akses rekap.";if(error instanceof TypeError||/fetch|network|failed to connect/i.test(error?.message||""))return "Koneksi ke layanan rekap gagal. Periksa jaringan lalu coba lagi.";return "Data rekap tidak dapat dimuat. Silakan hubungi administrator jika masalah berlanjut.";}
 async function init(){const {data:{session},error}=await supabaseClient.auth.getSession();if(error){logDatabaseError(error,"session");throw new Error("Sesi login tidak dapat diperiksa. Silakan masuk kembali.");}if(!session){location.href="index.html";return;}const range=jakartaDate();$("rangeStart").value=range[0];$("rangeEnd").value=range[1];$("applyRange").addEventListener("click",load);}
-async function load(){const from=$("rangeStart").value,to=$("rangeEnd").value;if(!from||!to||from>to){message("Periksa tanggal awal dan akhir.");return;}message("");$("results").hidden=false;$("loadingState").hidden=false;$("loadingState").textContent="Memuat rekap…";$("emptyState").hidden=true;$("resultsContent").hidden=true;const button=$("applyRange");button.disabled=true;try{const {data,error}=await supabaseClient.rpc("rekap_bimbingan",{p_tanggal_awal:from,p_tanggal_akhir:to});if(error){logDatabaseError(error,isMissingRpc(error)?"rpc-missing":"database");$("loadingState").hidden=true;message(safeErrorMessage(error));return;}if(!data||!Array.isArray(data.items)){logDatabaseError({code:"INVALID_RPC_RESULT",message:"Unexpected response shape"},"rpc-response");$("loadingState").hidden=true;message("Format jawaban rekap tidak sesuai. Silakan hubungi administrator.");return;}state.items=data.items;render();}catch(error){logDatabaseError(error,"network");$("loadingState").hidden=true;message(safeErrorMessage(error));}finally{button.disabled=false;}}
+async function loadMasters(){
+ const [kinds,groups,teachers]=await Promise.all([
+  supabaseClient.from("master_jenis_bimbingan").select("kode,nama"),
+  supabaseClient.from("kelompok_belajar").select("kode,jenis_bimbingan_kode,nama,tingkat,catatan"),
+  supabaseClient.from("master_tentor").select("kode,nama")
+ ]);
+ for(const result of [kinds,groups,teachers])if(result.error)logDatabaseError(result.error,"master-read");
+ state.kinds=new Map((kinds.data||[]).map(item=>[item.kode,item]));
+ state.groups=new Map((groups.data||[]).map(item=>[item.kode,item]));
+ state.teachers=new Map((teachers.data||[]).map(item=>[item.kode,item]));
+}
+function clockText(value){return value?String(value).slice(0,5):value;}
+async function enrichItems(items){
+ await loadMasters();
+ return items.map(row=>{
+  const groupCode=row.kelompok_belajar_kode??row.kelompok_kode;
+  const group=state.groups.get(groupCode);
+  const kindCode=row.jenis_bimbingan_kode||row.jenis_kode||group?.jenis_bimbingan_kode;
+  const kind=state.kinds.get(kindCode);
+  const teacher=state.teachers.get(row.tentor_kode);
+  return {...row,
+   jam_mulai:clockText(row.jam_mulai??row.waktu_mulai),
+   jam_selesai:clockText(row.jam_selesai??row.waktu_selesai),
+   jenis_bimbingan_kode:kindCode,
+   jenis_bimbingan:row.jenis_bimbingan||row.jenis_nama||kind?.nama,
+   kelompok_belajar_kode:groupCode,
+   kelompok_belajar:row.kelompok_belajar||row.kelompok_nama||group?.nama,
+   kelompok_tingkat:row.kelompok_tingkat??row.tingkat??group?.tingkat,
+   kelompok_catatan:row.kelompok_catatan??row.catatan_kelompok??group?.catatan,
+   tentor:row.tentor||row.tentor_nama||teacher?.nama,
+   catatan:row.catatan??row.catatan_kbm
+  };
+ });
+}
+async function load(){const from=$("rangeStart").value,to=$("rangeEnd").value;if(!from||!to||from>to){message("Periksa tanggal awal dan akhir.");return;}message("");$("results").hidden=false;$("loadingState").hidden=false;$("loadingState").textContent="Memuat rekap…";$("emptyState").hidden=true;$("resultsContent").hidden=true;const button=$("applyRange");button.disabled=true;try{const {data,error}=await supabaseClient.rpc("rekap_bimbingan",{p_tanggal_awal:from,p_tanggal_akhir:to});if(error){logDatabaseError(error,isMissingRpc(error)?"rpc-missing":"database");$("loadingState").hidden=true;message(safeErrorMessage(error));return;}if(!data||!Array.isArray(data.items)){logDatabaseError({code:"INVALID_RPC_RESULT",message:"Unexpected response shape"},"rpc-response");$("loadingState").hidden=true;message("Format jawaban rekap tidak sesuai. Silakan hubungi administrator.");return;}state.items=await enrichItems(data.items);render();}catch(error){logDatabaseError(error,"network");$("loadingState").hidden=true;message(safeErrorMessage(error));}finally{button.disabled=false;}}
 function badge(r){return r.jam_kosong?'<span class="recap-badge empty">JAM KOSONG</span>':'<span class="recap-badge normal">KBM</span>';}
 function canEdit(r){return !r.batal&&r.tentor_kode&&r.created_at&&new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(r.created_at))===localToday();}
 function editLink(r){return canEdit(r)?'<a class="small-action" href="kbm.html?edit='+esc(encodeURIComponent(r.kode))+'">Edit</a>':"—";}
