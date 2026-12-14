@@ -324,7 +324,7 @@
                     menuGrid.querySelectorAll("[data-level-2-only]");
 
                 const existingMenus =
-                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-izin-menu]):not([data-estimasi-fee-menu])");
+                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-izin-menu]):not([data-estimasi-fee-menu]):not([data-pembayaran-fee-menu])");
 
                 const isLevelTwo =
                     Number(staff.level) === 2;
@@ -343,6 +343,8 @@
                 if (recapMenu) recapMenu.hidden = ![1, 2, 3, 4].includes(Number(staff.level));
                 const izinMenu = menuGrid.querySelector("[data-izin-menu]");
                 if (izinMenu) izinMenu.hidden = ![2, 3, 4].includes(Number(staff.level));
+                const pembayaranFeeMenu = menuGrid.querySelector("[data-pembayaran-fee-menu]");
+                if (pembayaranFeeMenu) pembayaranFeeMenu.hidden = ![3, 4].includes(Number(staff.level));
 
                 menuGrid.hidden = false;
 

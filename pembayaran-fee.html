@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+    <title>Pembayaran Fee - Bimbel Connect</title>
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <link rel="stylesheet" href="assets/css/kbm.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
+    <link rel="stylesheet" href="assets/css/pembayaran-fee.css">
+    <link rel="stylesheet" href="assets/css/app-theme.css">
+</head>
+<body class="internal-page fee-page" hidden>
+    <header class="top-section">
+        <div class="top-content">
+            <div class="brand-row">
+                <div class="brand"><img src="icon.ico" alt="Bimbel Connect"><span>Bimbingan Belajar Connect</span></div>
+                <a href="dashboard.html" class="back-button">← Kembali ke Beranda</a>
+            </div>
+            <div class="page-heading">
+                <div class="heading-icon" aria-hidden="true">Rp</div>
+                <div><h1>Pembayaran Fee</h1><p>Rekap dan pencatatan pembayaran fee tentor.</p></div>
+            </div>
+        </div>
+    </header>
+
+    <main class="content fee-content">
+        <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+        <section class="card fee-filter-card" aria-label="Periode pembayaran fee">
+            <form id="periodForm" class="fee-period-form">
+                <label class="form-field" for="periodInput">Periode pembayaran
+                    <input id="periodInput" type="month" required>
+                </label>
+                <button class="primary-button" id="showPeriodButton" type="submit">Tampilkan</button>
+            </form>
+        </section>
+
+        <section class="fee-summary" aria-label="Ringkasan periode">
+            <article class="summary-card"><span>Total hak fee</span><strong id="totalHak">Rp0</strong></article>
+            <article class="summary-card"><span>Total kas bon</span><strong id="totalKasbon">Rp0</strong></article>
+            <article class="summary-card"><span>Total transfer</span><strong id="totalTransfer">Rp0</strong></article>
+        </section>
+
+        <section class="card fee-list-card" aria-labelledby="feeListTitle">
+            <div class="fee-list-heading"><div><h2 id="feeListTitle">Daftar Pembayaran Tentor</h2><p id="periodLabel">Pilih periode untuk melihat rekap.</p></div></div>
+            <div id="listState" class="list-state" role="status" aria-live="polite">Pilih periode lalu tekan Tampilkan.</div>
+            <div class="desktop-table-wrap fee-table-wrap" id="desktopTableWrap" hidden>
+                <table class="kbm-table fee-table">
+                    <thead><tr><th>Nama tentor</th><th>Kode tentor</th><th>Total hak</th><th>Total kas bon</th><th>Nominal transfer</th><th>Status pembayaran</th><th>Aksi</th></tr></thead>
+                    <tbody id="feeTableBody"></tbody>
+                </table>
+            </div>
+            <div class="fee-cards" id="feeCards" hidden></div>
+        </section>
+    </main>
+
+    <dialog class="kbm-dialog fee-dialog" id="paymentDialog" aria-labelledby="paymentDialogTitle">
+        <form id="paymentForm" class="fee-confirm-form">
+            <div class="dialog-header"><div><span class="dialog-eyebrow">Konfirmasi transaksi</span><h2 id="paymentDialogTitle">Bayar Fee Tentor</h2></div><button class="icon-button" id="closePaymentDialog" type="button" aria-label="Tutup">×</button></div>
+            <div class="fee-confirm-summary" id="paymentSummary"></div>
+            <label class="form-field" for="paymentDate">Tanggal pembayaran<input id="paymentDate" type="date" required></label>
+            <label class="form-field" for="paymentNote">Catatan (opsional)<textarea id="paymentNote" rows="3" maxlength="1000" placeholder="Catatan pembayaran"></textarea></label>
+            <div id="paymentMessage" class="form-message" role="alert"></div>
+            <div class="dialog-actions"><button class="secondary-button" id="cancelPaymentButton" type="button">Batal</button><button class="primary-button" id="confirmPaymentButton" type="submit">Konfirmasi Bayar</button></div>
+        </form>
+    </dialog>
+    <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    <script src="assets/js/pembayaran-fee.js"></script>
+</body>
+</html>
