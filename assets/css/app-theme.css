@@ -1,0 +1,395 @@
+/* Bimbel Connect visual system. Loaded after page stylesheets for shared overrides. */
+:root {
+    color-scheme: light;
+    --bc-pink: #F6C9D8;
+    --bc-green: #CDE8D5;
+    --bc-yellow: #F9E8A9;
+    --bc-bg: #FFFDF9;
+    --bc-text: #39343A;
+    --bc-muted: #716B73;
+    --bc-border: #E9E1E4;
+    --bc-surface: #FFFFFF;
+    --bc-pink-strong: #B75F7D;
+    --bc-green-strong: #527D60;
+    --bc-yellow-strong: #81691F;
+    --bc-radius: 16px;
+    --bc-shadow: 0 8px 24px rgba(57, 52, 58, .07);
+}
+
+html { background: var(--bc-bg); }
+body {
+    color: var(--bc-text);
+    background-color: var(--bc-bg);
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/* Shared page headers: warm surfaces with a restrained three-color signature. */
+body .top-section,
+body .header,
+body .internal-hero,
+body .welcome-panel {
+    color: var(--bc-text);
+    background-color: var(--bc-bg);
+    background-image: linear-gradient(var(--bc-bg), var(--bc-bg)),
+        linear-gradient(90deg, var(--bc-pink), var(--bc-green) 54%, var(--bc-yellow));
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    border-bottom: 4px solid transparent;
+    box-shadow: 0 8px 24px rgba(57, 52, 58, .06);
+}
+body .top-section::before,
+body .top-section::after,
+body .header::before,
+body .internal-hero::before,
+body .internal-hero::after,
+body .welcome-panel::before,
+body .welcome-panel::after { opacity: .16; }
+body .top-section h1,
+body .top-section h2,
+body .top-section .profile-name,
+body .top-section .welcome,
+body .top-section .profile-detail,
+body .header h1,
+body .header h2,
+body .internal-hero h1,
+body .welcome-panel h1,
+body .welcome-panel .tagline { color: var(--bc-text); }
+body .top-section p,
+body .header p,
+body .internal-hero p { color: var(--bc-muted); }
+
+/* The legacy page themes use scoped selectors, so restate shared rules at that scope. */
+body.internal-page {
+    --bg-page: var(--bc-bg);
+    --bg-card: var(--bc-surface);
+    --color-primary: var(--bc-pink);
+    --color-secondary: var(--bc-green);
+    --text-primary: var(--bc-text);
+    --text-secondary: var(--bc-muted);
+    --border-soft: var(--bc-border);
+    --blue: var(--bc-pink-strong);
+    --purple: var(--bc-pink-strong);
+    --green: var(--bc-green-strong);
+    --yellow: var(--bc-yellow-strong);
+    background-color: var(--bc-bg);
+}
+body.internal-page .top-section,
+body.internal-page .header,
+body.internal-page .internal-hero,
+body.dashboard-page .top-section {
+    color: var(--bc-text);
+    background-color: var(--bc-bg);
+    background-image: linear-gradient(var(--bc-bg), var(--bc-bg)),
+        linear-gradient(90deg, var(--bc-pink), var(--bc-green) 54%, var(--bc-yellow));
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    border-bottom: 4px solid transparent;
+}
+body.internal-page .page-heading,
+body.internal-page .internal-title-row,
+body.internal-page .profile-name,
+body.internal-page .page-heading h1,
+body.internal-page .page-title,
+body.internal-page .internal-title-row h1,
+body.internal-page .welcome,
+body.internal-page .profile-detail,
+body.dashboard-page .profile-name,
+body.dashboard-page .welcome,
+body.dashboard-page .profile-detail { color: var(--bc-text); }
+body.internal-page .page-heading p,
+body.internal-page .page-subtitle { color: var(--bc-muted); }
+
+body.dashboard-page .avatar {
+    border-radius: 50%;
+    object-fit: cover;
+}
+body.dashboard-page .menu-card {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background: var(--bc-surface);
+}
+body.dashboard-page .logout-top {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background: var(--bc-surface);
+}
+body.dashboard-page .menu-icon {
+    color: var(--bc-pink-strong);
+    background: #FFF3F6;
+}
+
+body.internal-page .card,
+body.internal-page .input-card,
+body.internal-page .form-card,
+body.internal-page .filter-panel,
+body.internal-page .info-card,
+body.internal-page .modal-content,
+body.internal-page .kbm-card,
+body.internal-page .recap-card,
+body.internal-page .summary-card,
+body.internal-page .detail-item {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background-color: var(--bc-surface);
+    box-shadow: var(--bc-shadow);
+}
+body.internal-page .primary-button,
+body.internal-page .primary-btn,
+body.internal-page #lookupButton {
+    color: var(--bc-text);
+    border-color: var(--bc-pink);
+    background: var(--bc-pink);
+}
+body.internal-page .primary-button:hover,
+body.internal-page .primary-btn:hover,
+body.internal-page #lookupButton:hover { background: #EFB7C9; }
+body.internal-page .secondary-button,
+body.internal-page .secondary-btn,
+body.internal-page .small-action,
+body.internal-page .icon-button,
+body.internal-page .back-button,
+body.internal-page .internal-back {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background: #F7F3F4;
+}
+body.internal-page input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body.internal-page select,
+body.internal-page textarea {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background-color: #FFFEFC;
+}
+body.internal-page input:focus,
+body.internal-page select:focus,
+body.internal-page textarea:focus {
+    border-color: var(--bc-pink-strong);
+    box-shadow: 0 0 0 3px rgba(246, 201, 216, .55);
+}
+body.internal-page th { color: var(--bc-text); background: #F8F1F3; }
+body.internal-page td { border-color: var(--bc-border); }
+body.internal-page tbody tr:hover { background-color: #FFF7F8; }
+body.internal-page .status-pill:not(.cancelled):not(.empty),
+body.internal-page .success,
+body.internal-page .badge-success,
+body.internal-page .recap-badge.normal { color: #31583D; background: var(--bc-green); }
+body.internal-page .status-pill.empty,
+body.internal-page .badge-warning,
+body.internal-page .recap-badge.empty { color: #5B4A18; background: var(--bc-yellow); }
+body.internal-page .status-pill.cancelled,
+body.internal-page .badge-error,
+body.internal-page .recap-badge.cancelled,
+body.internal-page .recap-badge.bonus { color: #743D45; background: #F5D9DD; }
+body.internal-page .recap-card.normal-card,
+body.internal-page .recap-table .normal-row td:first-child { border-left-color: var(--bc-pink-strong); }
+body.internal-page .recap-card.empty-card,
+body.internal-page .recap-table .empty-row td:first-child { border-left-color: #D8BF64; }
+body.internal-page .recap-card.bonus-card,
+body.internal-page .recap-card.cancelled-card,
+body.internal-page .recap-table .bonus-row td:first-child,
+body.internal-page .recap-table .cancelled-row td:first-child { border-left-color: #D6909C; }
+body.internal-page .kbm-dialog,
+body.internal-page .time-dialog { color: var(--bc-text); background-color: var(--bc-bg); }
+body.internal-page .time-picker-head { color: var(--bc-text); background: var(--bc-pink); }
+body.internal-page .clock-number.selected { color: var(--bc-text); background: var(--bc-pink); }
+body.internal-page .clock-hand,
+body.internal-page .clock-hand::after,
+body.internal-page .clock-center { background: var(--bc-pink-strong); }
+body.internal-page .brand { color: var(--bc-text); }
+body.internal-page .page-message:not(:empty),
+body.internal-page .form-message:not(:empty),
+body.internal-page .message:not(:empty) {
+    color: #743D45;
+    border-color: #EBC9C8;
+    background: #FFF1F1;
+}
+
+/* Shared content surfaces and dashboard tiles. */
+body .card,
+body .input-card,
+body .form-card,
+body .filter-panel,
+body .info-card,
+body .modal-content,
+body .kbm-card,
+body .recap-card,
+body .summary-card,
+body .menu-card,
+body .login-container,
+body .detail-item,
+body .recap-empty {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    border-radius: var(--bc-radius);
+    background-color: var(--bc-surface);
+    box-shadow: var(--bc-shadow);
+}
+body .section-title,
+body .card-title,
+body .page-title,
+body .page-heading h1,
+body .dialog-header h2,
+body .modal-header h2 { color: var(--bc-text); }
+body .section-subtitle,
+body .page-subtitle,
+body .hint,
+body .muted,
+body .field-hint,
+body .cell-secondary { color: var(--bc-muted); }
+body .menu-card:hover { border-color: var(--bc-pink); }
+body .menu-icon,
+body .hero-icon,
+body .internal-title-icon,
+body .heading-icon {
+    border-color: var(--bc-border);
+    background-color: #FFF3F6;
+    color: var(--bc-pink-strong);
+}
+
+/* Inputs retain their existing dimensions and behavior. */
+body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+body select,
+body textarea {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background-color: #FFFEFC;
+}
+body input:focus,
+body select:focus,
+body textarea:focus,
+body input:focus-visible,
+body select:focus-visible,
+body textarea:focus-visible {
+    border-color: var(--bc-pink-strong);
+    outline-color: var(--bc-pink-strong);
+    box-shadow: 0 0 0 3px rgba(246, 201, 216, .55);
+}
+
+/* Actions: pink is primary, green signals success, and red remains reserved for danger. */
+body .primary-button,
+body .primary-btn,
+body .login-button,
+body #lookupButton {
+    color: var(--bc-text);
+    border-color: var(--bc-pink);
+    background: var(--bc-pink);
+    box-shadow: 0 4px 12px rgba(183, 95, 125, .14);
+}
+body .primary-button:hover,
+body .primary-btn:hover,
+body .login-button:hover,
+body #lookupButton:hover { background: #EFB7C9; }
+body .secondary-button,
+body .secondary-btn,
+body .small-action,
+body .icon-button,
+body .back-button,
+body .internal-back {
+    color: var(--bc-text);
+    border-color: var(--bc-border);
+    background: #F7F3F4;
+}
+body .secondary-button:hover,
+body .secondary-btn:hover,
+body .small-action:hover,
+body .icon-button:hover { background: #F1E9EC; }
+body button.danger,
+body .danger,
+body .small-action.danger,
+body .danger-button {
+    color: #7D3038;
+    border-color: #EBC9C8;
+    background: #F8DEDD;
+}
+body button:focus-visible,
+body a:focus-visible {
+    outline: 3px solid var(--bc-pink-strong);
+    outline-offset: 2px;
+}
+
+/* Tables and data lists. */
+body table { color: var(--bc-text); }
+body th {
+    color: var(--bc-text);
+    background: #F8F1F3;
+    border-color: var(--bc-border);
+}
+body td { border-color: var(--bc-border); }
+body tbody tr:hover { background-color: #FFF7F8; }
+body .table-wrap,
+body .desktop-table-wrap,
+body .detail-table-wrap,
+body .table-responsive {
+    border-color: var(--bc-border);
+    background-color: var(--bc-surface);
+}
+
+/* Positive, informational, and warning states keep readable dark text. */
+body .status-pill:not(.cancelled):not(.empty),
+body .badge-success,
+body .success,
+body .recap-badge.normal { color: #31583D; background: var(--bc-green); }
+body .status-pill.empty,
+body .badge-warning,
+body .recap-badge.empty { color: #5B4A18; background: var(--bc-yellow); }
+body .status-pill.cancelled,
+body .badge-error,
+body .recap-badge.cancelled,
+body .recap-badge.bonus { color: #743D45; background: #F5D9DD; }
+body .message:not(:empty),
+body .page-message:not(:empty),
+body .form-message:not(:empty) {
+    color: #743D45;
+    border-color: #EBC9C8;
+    background: #FFF1F1;
+}
+
+/* Recap categories remain distinct without introducing extra brand colors. */
+body .summary-card.violet,
+body .summary-card.coral,
+body .summary-card.amber,
+body .summary-card.green { border-top-color: var(--bc-pink); }
+body .recap-card.normal-card,
+body .recap-table .normal-row td:first-child { border-left-color: var(--bc-pink-strong); }
+body .recap-card.empty-card,
+body .recap-table .empty-row td:first-child { border-left-color: #D8BF64; }
+body .recap-card.bonus-card,
+body .recap-card.cancelled-card,
+body .recap-table .bonus-row td:first-child,
+body .recap-table .cancelled-row td:first-child { border-left-color: #D6909C; }
+body .recap-card.empty-card,
+body .recap-table .empty-row { background-color: #FFFBED; }
+body .recap-card.bonus-card,
+body .recap-card.cancelled-card,
+body .recap-table .bonus-row,
+body .recap-table .cancelled-row { background-color: #FFF6F7; }
+
+/* Dialogs, alerts, and the login panel. */
+body dialog,
+body .modal,
+body [role="dialog"] { color: var(--bc-text); border-color: var(--bc-border); }
+body dialog::backdrop { background: rgba(57, 52, 58, .45); }
+body .time-picker-head { color: var(--bc-text); background: var(--bc-pink); }
+body .clock-face { background: #F8F3F4; }
+body .clock-hand,
+body .clock-hand::after,
+body .clock-center { background: var(--bc-pink-strong); }
+body .clock-number.selected { color: var(--bc-text); background: var(--bc-pink); }
+body .education-tag,
+body .education-tag:nth-child(n) { color: var(--bc-text); border-color: var(--bc-border); background: #FFFDF9; }
+
+/* Active navigation affordances, if a page exposes shared navigation links. */
+body nav a[aria-current="page"],
+body .navbar a[aria-current="page"],
+body .sidebar a[aria-current="page"],
+body nav a.active,
+body .navbar a.active,
+body .sidebar a.active {
+    color: var(--bc-text);
+    background: var(--bc-pink);
+    border-color: var(--bc-pink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body *, body *::before, body *::after { scroll-behavior: auto; transition-duration: .01ms !important; }
+}
