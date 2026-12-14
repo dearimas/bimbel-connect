@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Keuangan Saya - Bimbel Connect</title>
+    <link rel="icon" type="image/x-icon" href="icon.ico" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/dashboard.css" />
+    <link rel="stylesheet" href="assets/css/kbm.css" />
+    <link rel="stylesheet" href="assets/css/internal-mobile.css" />
+    <link rel="stylesheet" href="assets/css/keuangan-saya.css" />
+    <link rel="stylesheet" href="assets/css/app-theme.css" />
+  </head>
+  <body class="internal-page">
+    <div class="page">
+      <header class="internal-hero">
+        <div class="internal-head-top">
+          <a class="internal-back" href="dashboard.html">← Kembali ke Beranda</a>
+        </div>
+        <div class="internal-title-row">
+          <span class="internal-title-icon" aria-hidden="true">Rp</span>
+          <div>
+            <p class="internal-eyebrow">Ringkasan keuangan tentor</p>
+            <h1>Keuangan Saya</h1>
+            <div class="profile-detail">Informasi untuk akun yang sedang masuk</div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content finance-content">
+        <div id="pageMessage" class="page-message" role="alert" aria-live="polite"></div>
+        <button id="retryButton" class="secondary-button retry-button" type="button" hidden>
+          Coba lagi
+        </button>
+
+        <section id="periodFilter" class="card finance-filter" aria-label="Filter periode keuangan" hidden>
+          <label class="form-field" for="periodInput">
+            Periode
+            <input id="periodInput" type="month" required />
+          </label>
+        </section>
+
+        <div id="loadingState" class="list-state" role="status" aria-live="polite">
+          Memeriksa sesi...
+        </div>
+
+        <div id="financeContent" hidden>
+          <section class="finance-summary" aria-label="Ringkasan keuangan">
+            <article class="summary-card"><span>Fee KBM</span><strong id="summaryKbm">—</strong></article>
+            <article class="summary-card"><span>Transport</span><strong id="summaryTransport">—</strong></article>
+            <article class="summary-card"><span>Bonus</span><strong id="summaryBonus">—</strong></article>
+            <article class="summary-card"><span>Reimbursement</span><strong id="summaryReimbursement">—</strong></article>
+            <article class="summary-card"><span>Honorarium</span><strong id="summaryHonorarium">—</strong></article>
+            <article class="summary-card deduction-card"><span>Kas bon</span><strong id="summaryKasbon">—</strong></article>
+            <article class="summary-card"><span>Total hak</span><strong id="summaryTotalHak">—</strong></article>
+            <article class="summary-card total-card"><span>Total bersih</span><strong id="summaryTotalBersih">—</strong></article>
+          </section>
+
+          <section class="card payment-card" aria-labelledby="paymentTitle">
+            <div class="section-heading">
+              <div>
+                <h2 id="paymentTitle">Informasi Pembayaran</h2>
+                <p>Status pembayaran untuk periode yang dipilih.</p>
+              </div>
+              <span id="paymentStatus" class="status-pill empty">Belum Dibayar</span>
+            </div>
+            <p id="unpaidMessage" class="unpaid-message">Belum ada informasi pembayaran untuk periode ini.</p>
+            <dl id="paymentDetails" class="payment-details" hidden>
+              <div><dt>Kode pembayaran</dt><dd id="paymentCode">—</dd></div>
+              <div><dt>Tanggal pembayaran</dt><dd id="paymentDate">—</dd></div>
+              <div><dt>Nominal transfer</dt><dd id="paymentAmount">—</dd></div>
+            </dl>
+          </section>
+
+          <section class="card transactions-card" aria-labelledby="transactionsTitle">
+            <div class="section-heading">
+              <div>
+                <h2 id="transactionsTitle">Riwayat Transaksi</h2>
+                <p>Transaksi pada periode yang dipilih.</p>
+              </div>
+            </div>
+            <div id="emptyState" class="finance-empty" hidden>
+              <strong>Belum ada transaksi</strong>
+              <p>Belum ada transaksi keuangan pada periode ini.</p>
+            </div>
+            <div id="desktopTableWrap" class="desktop-table-wrap" hidden>
+              <table class="kbm-table transaction-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Jenis</th>
+                    <th>Referensi</th>
+                    <th>Keterangan</th>
+                    <th>Nominal</th>
+                  </tr>
+                </thead>
+                <tbody id="transactionBody"></tbody>
+              </table>
+            </div>
+            <div id="transactionCards" class="transaction-cards" hidden></div>
+          </section>
+        </div>
+      </main>
+      <footer class="app-footer">
+        <img src="icon.ico" alt="" /><span>Bimbingan Belajar Connect</span>
+      </footer>
+    </div>
+    <script src="assets/js/keuangan-saya.js"></script>
+  </body>
+</html>
