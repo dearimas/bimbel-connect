@@ -4,6 +4,7 @@
     --bc-pink: #F6C9D8;
     --bc-green: #CDE8D5;
     --bc-yellow: #F9E8A9;
+    --bc-tosca: #C7EAE2;
     --bc-bg: #FFFDF9;
     --bc-text: #39343A;
     --bc-muted: #716B73;
@@ -29,8 +30,8 @@ body .header,
 body .internal-hero,
 body .welcome-panel {
     color: var(--bc-text);
-    background-color: var(--bc-bg);
-    background-image: linear-gradient(var(--bc-bg), var(--bc-bg)),
+    background-color: var(--bc-tosca);
+    background-image: linear-gradient(var(--bc-tosca), var(--bc-tosca)),
         linear-gradient(90deg, var(--bc-pink), var(--bc-green) 54%, var(--bc-yellow));
     background-origin: border-box;
     background-clip: padding-box, border-box;
@@ -78,8 +79,8 @@ body.internal-page .header,
 body.internal-page .internal-hero,
 body.dashboard-page .top-section {
     color: var(--bc-text);
-    background-color: var(--bc-bg);
-    background-image: linear-gradient(var(--bc-bg), var(--bc-bg)),
+    background-color: var(--bc-tosca);
+    background-image: linear-gradient(var(--bc-tosca), var(--bc-tosca)),
         linear-gradient(90deg, var(--bc-pink), var(--bc-green) 54%, var(--bc-yellow));
     background-origin: border-box;
     background-clip: padding-box, border-box;
