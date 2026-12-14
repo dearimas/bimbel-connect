@@ -14,6 +14,83 @@
                 SUPABASE_KEY
             );
 
+        const DEFAULT_AVATAR = document.getElementById("staffAvatar").src;
+        const PROFILE_URL_TTL_SECONDS = 3600;
+        const PROFILE_URL_REFRESH_MARGIN_MS = 60_000;
+        const PROFILE_URL_FAILURE_CACHE_MS = 30_000;
+        let profileUrlCache = null;
+        let profileRequestId = 0;
+        let currentProfileUserId = null;
+
+        function resetStaffAvatar() {
+            profileRequestId += 1;
+            const avatar = document.getElementById("staffAvatar");
+            avatar.onerror = null;
+            avatar.src = DEFAULT_AVATAR;
+        }
+
+        async function loadStaffAvatar(staff, authUserId) {
+            if (currentProfileUserId !== authUserId) return;
+
+            const requestId = ++profileRequestId;
+            const avatar = document.getElementById("staffAvatar");
+            const filename = typeof staff.foto_profile === "string"
+                ? staff.foto_profile.trim()
+                : "";
+
+            avatar.onerror = null;
+            avatar.src = DEFAULT_AVATAR;
+            if (!filename || requestId !== profileRequestId) return;
+
+            const cacheKey = `${authUserId}:${staff.kode}:${filename}`;
+            const now = Date.now();
+            if (profileUrlCache?.key === cacheKey &&
+                (profileUrlCache.failedUntil > now ||
+                    (profileUrlCache.url && profileUrlCache.expiresAt - now > PROFILE_URL_REFRESH_MARGIN_MS))) {
+                if (profileUrlCache.url) showProfileImage(avatar, profileUrlCache.url, requestId, cacheKey);
+                return;
+            }
+
+            if (profileUrlCache?.key !== cacheKey || !profileUrlCache.promise) {
+                const entry = { key: cacheKey, url: null, expiresAt: 0, failedUntil: 0, promise: null };
+                entry.promise = supabaseClient.storage
+                    .from("profile")
+                    .createSignedUrl(filename, PROFILE_URL_TTL_SECONDS)
+                    .then(({ data, error }) => {
+                        if (error || !data?.signedUrl) throw error || new Error("Signed URL foto profil tidak tersedia.");
+                        entry.url = data.signedUrl;
+                        entry.expiresAt = Date.now() + PROFILE_URL_TTL_SECONDS * 1000;
+                        return entry.url;
+                    })
+                    .catch((error) => {
+                        entry.failedUntil = Date.now() + PROFILE_URL_FAILURE_CACHE_MS;
+                        console.warn("Foto profil tidak dapat dimuat:", error);
+                        return null;
+                    })
+                    .finally(() => { entry.promise = null; });
+                profileUrlCache = entry;
+            }
+
+            const url = await profileUrlCache.promise;
+            if (url && requestId === profileRequestId && currentProfileUserId === authUserId) {
+                showProfileImage(avatar, url, requestId, cacheKey);
+            }
+        }
+
+        function showProfileImage(avatar, url, requestId, cacheKey) {
+            avatar.onerror = () => {
+                if (requestId !== profileRequestId) return;
+                avatar.onerror = null;
+                avatar.src = DEFAULT_AVATAR;
+                if (profileUrlCache?.key === cacheKey) {
+                    profileUrlCache.url = null;
+                    profileUrlCache.expiresAt = 0;
+                    profileUrlCache.failedUntil = Date.now() + PROFILE_URL_FAILURE_CACHE_MS;
+                }
+            };
+            avatar.src = url;
+        }
+
 
         /* =========================
            LOAD USER + STAFF
@@ -175,6 +252,12 @@
 
                 }
 
+                if (currentProfileUserId !== session.user.id) {
+                    profileUrlCache = null;
+                    currentProfileUserId = session.user.id;
+                    resetStaffAvatar();
+                }
+
 
                 const email =
                     session.user.email;
@@ -185,7 +268,7 @@
                 } =
                     await supabaseClient
                         .from("staff")
-                        .select("kode, nama, email, level")
+                        .select("kode, nama, email, level, foto_profile")
                         .eq("email", email)
                         .maybeSingle();
 
@@ -231,6 +314,8 @@
 
                 document.getElementById("staffDetail").textContent =
                     `${staff.kode} · ${staff.email}`;
+
+                void loadStaffAvatar(staff, session.user.id);
 
                 const menuGrid =
                     document.getElementById("menuGrid");
@@ -310,6 +395,22 @@
                 "index.html";
 
         }
+
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+            if (event === "SIGNED_OUT" || !session) {
+                currentProfileUserId = null;
+                profileUrlCache = null;
+                resetStaffAvatar();
+                return;
+            }
+
+            if (event === "SIGNED_IN" && session.user.id !== currentProfileUserId) {
+                currentProfileUserId = null;
+                profileUrlCache = null;
+                resetStaffAvatar();
+                window.setTimeout(() => { void loadStaffProfile(); }, 0);
+            }
+        });
 
 
         document

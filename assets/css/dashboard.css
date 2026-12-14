@@ -177,11 +177,9 @@
 
             flex-shrink: 0;
 
-            border-radius: 22px;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            display: block;
+            border-radius: 50%;
+            object-fit: cover;
 
             background:
                 rgba(255, 255, 255, 0.95);
@@ -189,7 +187,6 @@
             box-shadow:
                 0 10px 25px rgba(20, 30, 80, 0.18);
 
-            font-size: 35px;
         }
 
         .profile-info {
@@ -485,7 +482,6 @@
             .avatar {
                 width: 82px;
                 height: 82px;
-                font-size: 40px;
             }
 
             .profile-name {
@@ -516,10 +512,6 @@
             .avatar {
                 width: 62px;
                 height: 62px;
-
-                border-radius: 18px;
-
-                font-size: 29px;
             }
 
             .profile-name {
