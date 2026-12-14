@@ -90,10 +90,12 @@ function visibleRows() {
 
 function rowActions(row) {
     const isOwner = state.actor.level === 2 && row.tentor_pengaju_kode === state.actor.tentorKode;
+    const isUsed = row.sudah_digunakan === true;
     return `<div class="row-actions izin-actions">
         <button class="small-action" type="button" data-action="copy" data-refno="${escapeHtml(row.refno)}">Salin refno</button>
         <button class="small-action" type="button" data-action="history" data-refno="${escapeHtml(row.refno)}">Riwayat</button>
-        ${isOwner ? `<button class="small-action" type="button" data-action="edit" data-refno="${escapeHtml(row.refno)}">Edit</button>` : ""}
+        ${isOwner && !isUsed ? `<button class="small-action" type="button" data-action="edit" data-refno="${escapeHtml(row.refno)}">Edit</button>` : ""}
+        ${isUsed ? `<span class="field-hint">Sudah digunakan \u2014 tidak dapat diedit</span>` : ""}
     </div>`;
 }
 
@@ -147,7 +149,7 @@ function resetForm() {
 
 function editRow(refno) {
     const row = state.rows.find((item) => item.refno === refno);
-    if (!row || state.actor.level !== 2 || row.tentor_pengaju_kode !== state.actor.tentorKode) {
+    if (!row || state.actor.level !== 2 || row.tentor_pengaju_kode !== state.actor.tentorKode || row.sudah_digunakan === true) {
         $("pageMessage").textContent = "Izin tidak ditemukan atau bukan milik Anda.";
         return;
     }
@@ -161,7 +163,7 @@ function editRow(refno) {
     $("formTitle").textContent = `Edit Izin ${row.refno}`;
     $("saveIzinButton").textContent = "Simpan Perubahan";
     $("cancelEditButton").hidden = false;
-    $("formMessage").textContent = "Jika refno sudah dipakai KBM, perubahan tanggal, kelompok, dan tentor pengganti akan ditolak oleh database.";
+    $("formMessage").textContent = "";
     $("refnoResult").hidden = true;
     $("izinFormSection").scrollIntoView({ behavior: "smooth", block: "start" });
 }
@@ -173,8 +175,14 @@ async function submitForm(event) {
     const groupCode = $("formGroup").value;
     const reason = $("formReason").value.trim();
     const replacement = $("formReplacement").value || null;
+    const today = todayJakarta();
+    $("formDate").min = today;
     if (!date || !start || !groupCode || !reason) {
         $("formMessage").textContent = "Tanggal, jam mulai, kelompok, dan alasan wajib diisi.";
+        return;
+    }
+    if (date < today) {
+        $("formMessage").textContent = "Tanggal izin tidak boleh kurang dari hari ini.";
         return;
     }
     if (!state.groups.some((group) => group.kode === groupCode && group.aktif)) {
@@ -353,6 +361,7 @@ function bindTimePicker() {
 }
 
 function bindEvents() {
+    $("formDate").min = todayJakarta();
     $("izinForm").addEventListener("submit", submitForm);
     $("cancelEditButton").addEventListener("click", resetForm);
     $("refreshButton").addEventListener("click", () => loadRows().catch((error) => { $("pageMessage").textContent = getErrorMessage(error); }));
