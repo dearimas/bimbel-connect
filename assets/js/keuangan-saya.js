@@ -44,13 +44,6 @@ function formatMoney(value) {
     return Number.isFinite(amount) ? rupiah.format(amount) : "—";
 }
 
-function formatDeduction(value) {
-    if (value == null || value === "") return "—";
-    const amount = Number(value);
-    if (!Number.isFinite(amount)) return "—";
-    return rupiah.format(amount === 0 ? 0 : -Math.abs(amount));
-}
-
 function formatDate(value) {
     if (value == null || value === "") return "—";
     const datePart = String(value).slice(0, 10);
@@ -107,11 +100,11 @@ function showError(message) {
 function renderSummary(summary) {
     $("summaryKbm").textContent = formatMoney(summary.kbm);
     $("summaryTransport").textContent = formatMoney(summary.transport);
+    $("summaryBonusCard").hidden = Number(summary.bonus) === 0;
     $("summaryBonus").textContent = formatMoney(summary.bonus);
     $("summaryReimbursement").textContent = formatMoney(summary.reimbursement);
+    $("summaryHonorariumCard").hidden = Number(summary.honorarium) === 0;
     $("summaryHonorarium").textContent = formatMoney(summary.honorarium);
-    $("summaryKasbon").textContent = formatDeduction(summary.kasbon);
-    $("summaryTotalHak").textContent = formatMoney(summary.total_hak);
     $("summaryTotalBersih").textContent = formatMoney(summary.total_bersih);
 }
 
