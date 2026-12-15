@@ -15,7 +15,7 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
     year: "numeric",
     timeZone: "Asia/Jakarta"
 });
-const state = { requestId: 0, transactions: [], selectedCategory: null };
+const state = { requestId: 0, transactions: [], selectedCategory: null, groups: new Map() };
 const CATEGORIES = [
     {
         id: "kbm",
@@ -165,6 +165,62 @@ function firstValue(record, fields) {
     return null;
 }
 
+async function loadGroups() {
+    const { data, error } = await supabaseClient
+        .from("kelompok_belajar")
+        .select("kode,nama,tingkat");
+    if (error) {
+        console.warn("Keuangan Saya: kelompok belajar tidak dapat dimuat.", error?.code || "unknown");
+        return;
+    }
+    state.groups = new Map((data || []).map((group) => [String(group.kode), group]));
+}
+
+function resolveGroup(transaction) {
+    const nestedGroup = typeof transaction.kelompok_belajar === "object"
+        ? transaction.kelompok_belajar
+        : null;
+    const code = firstValue(transaction, [
+        "kelompok_belajar_kode",
+        "kelompok_kode",
+        "kode_kelompok",
+        "kelompok_belajar_kode_kbm"
+    ]) || (typeof transaction.kelompok_belajar === "string"
+        && state.groups.has(String(transaction.kelompok_belajar))
+        ? transaction.kelompok_belajar
+        : nestedGroup?.kode);
+    const masterGroup = code != null ? state.groups.get(String(code)) : null;
+    const name = nestedGroup?.nama
+        || firstValue(transaction, [
+            "kelompok_belajar_nama",
+            "kelompok_nama",
+            "nama_kelompok",
+            "kelompok_belajar_nama_kbm"
+        ])
+        || masterGroup?.nama
+        || (typeof transaction.kelompok_belajar === "string"
+            && !state.groups.has(String(transaction.kelompok_belajar))
+            ? transaction.kelompok_belajar
+            : null);
+    const level = nestedGroup?.tingkat
+        || firstValue(transaction, [
+            "kelompok_tingkat",
+            "tingkat_kelompok",
+            "tingkat"
+        ])
+        || masterGroup?.tingkat
+        || null;
+
+    if (!name && !code) return null;
+
+    const levelText = level != null && level !== ""
+        ? (/kelas/i.test(String(level)) ? String(level) : `Kelas ${String(level)}`)
+        : null;
+    const parts = [name, levelText].filter(Boolean);
+    if (code != null && code !== "") parts.push(`(${String(code)})`);
+    return parts.join(" · ");
+}
+
 function renderPayment(payment) {
     const isPaid = payment != null;
     $("paymentStatus").textContent = isPaid ? "Sudah Dibayar" : "Belum Dibayar";
@@ -268,11 +324,7 @@ function renderCategoryDetail(category) {
         ];
 
         if (category.id === "kbm") {
-            const group = firstValue(transaction, [
-                "kelompok_belajar",
-                "kelompok_belajar_nama",
-                "kelompok"
-            ]);
+            const group = resolveGroup(transaction);
             if (group != null) details.push({ label: "Kelompok belajar", value: group });
         } else {
             details.push({
@@ -334,6 +386,7 @@ async function loadPeriod() {
     $("loadingState").hidden = false;
 
     try {
+        await loadGroups();
         const { data, error } = await supabaseClient.rpc(
             "keuangan_tentor_saya",
             { p_periode: `${period}-01` }
