@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Input Transaksi Tentor - Bimbel Connect</title>
+    <link rel="icon" type="image/x-icon" href="icon.ico" />
+    <link rel="stylesheet" href="assets/css/dashboard.css" />
+    <link rel="stylesheet" href="assets/css/kbm.css" />
+    <link rel="stylesheet" href="assets/css/internal-mobile.css" />
+    <link rel="stylesheet" href="assets/css/input-transaksi-tentor.css" />
+    <link rel="stylesheet" href="assets/css/app-theme.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  </head>
+  <body class="internal-page">
+    <div class="page">
+      <header class="internal-hero">
+        <div class="internal-head-top">
+          <a class="internal-back" href="dashboard.html">← Kembali ke Beranda</a>
+        </div>
+        <div class="internal-title-row">
+          <span class="internal-title-icon" aria-hidden="true">Rp</span>
+          <div>
+            <p class="internal-eyebrow">Catat transaksi untuk tentor</p>
+            <h1>Input Transaksi Tentor</h1>
+            <div class="profile-detail" id="profileDetail">Memeriksa sesi...</div>
+          </div>
+        </div>
+      </header>
+
+      <main class="content kbm-content transaction-content">
+        <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+        <div id="loadingState" class="list-state" role="status" aria-live="polite">
+          Memeriksa sesi dan akses...
+        </div>
+
+        <section id="transactionFormSection" hidden>
+          <div class="kbm-title-row transaction-heading">
+            <div>
+              <h2 class="section-title">Data transaksi</h2>
+              <p class="section-subtitle">Pilih tentor dan lengkapi rincian transaksi.</p>
+            </div>
+          </div>
+
+          <form id="transactionForm" class="input-card kbm-form transaction-form" novalidate>
+            <div class="transaction-fields">
+              <label class="form-field">
+                Jenis transaksi
+                <select id="transactionType" required>
+                  <option value="">Pilih jenis transaksi</option>
+                </select>
+              </label>
+
+              <label class="form-field">
+                Tentor
+                <select id="teacherSelect" required disabled>
+                  <option value="">Memuat tentor aktif...</option>
+                </select>
+              </label>
+
+              <label class="form-field">
+                Tanggal transaksi
+                <input id="transactionDate" type="date" required />
+                <small class="field-hint">Tanggal harus berada di bulan berjalan dan tidak melebihi hari ini.</small>
+              </label>
+
+              <label class="form-field">
+                Nominal (Rupiah)
+                <span class="rupiah-input">
+                  <span aria-hidden="true">Rp</span>
+                  <input
+                    id="transactionAmount"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Contoh: 150.000"
+                    aria-describedby="amountHint"
+                    required
+                  />
+                </span>
+                <small class="field-hint" id="amountHint">Nominal harus lebih besar dari Rp 0.</small>
+              </label>
+
+              <label class="form-field transaction-note">
+                Catatan
+                <textarea id="transactionNote" rows="4" maxlength="2000" placeholder="Tambahkan keterangan transaksi (opsional)"></textarea>
+              </label>
+            </div>
+
+            <div class="transaction-actions">
+              <button id="saveButton" class="primary-button" type="submit" disabled>Simpan Transaksi</button>
+              <span id="savingState" class="saving-state" role="status" aria-live="polite" hidden>
+                Menyimpan transaksi...
+              </span>
+            </div>
+          </form>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <img src="icon.ico" alt="" /><span>Bimbingan Belajar Connect</span>
+      </footer>
+    </div>
+    <script src="assets/js/input-transaksi-tentor.js"></script>
+  </body>
+</html>
