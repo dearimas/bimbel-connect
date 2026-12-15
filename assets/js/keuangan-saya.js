@@ -15,7 +15,54 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
     year: "numeric",
     timeZone: "Asia/Jakarta"
 });
-const state = { requestId: 0 };
+const state = { requestId: 0, transactions: [], selectedCategory: null };
+const CATEGORIES = [
+    {
+        id: "kbm",
+        label: "Fee KBM",
+        summaryKey: "kbm",
+        summaryCardId: "summaryKbmCard",
+        summaryValueId: "summaryKbm",
+        referenceLabel: "Kode KBM/Referensi",
+        referenceFields: ["kode_kbm", "kbm_kode", "referensi", "kode"]
+    },
+    {
+        id: "transport",
+        label: "Transport",
+        summaryKey: "transport",
+        summaryCardId: "summaryTransportCard",
+        summaryValueId: "summaryTransport",
+        referenceLabel: "Referensi",
+        referenceFields: ["referensi", "kode_referensi", "kode"]
+    },
+    {
+        id: "reimbursement",
+        label: "Reimbursement",
+        summaryKey: "reimbursement",
+        summaryCardId: "summaryReimbursementCard",
+        summaryValueId: "summaryReimbursement",
+        referenceLabel: "Referensi",
+        referenceFields: ["referensi", "kode_referensi", "kode"]
+    },
+    {
+        id: "bonus",
+        label: "Bonus",
+        summaryKey: "bonus",
+        summaryCardId: "summaryBonusCard",
+        summaryValueId: "summaryBonus",
+        referenceLabel: "Referensi",
+        referenceFields: ["referensi", "kode_referensi", "kode"]
+    },
+    {
+        id: "honorarium",
+        label: "Honorarium",
+        summaryKey: "honorarium",
+        summaryCardId: "summaryHonorariumCard",
+        summaryValueId: "summaryHonorarium",
+        referenceLabel: "Referensi",
+        referenceFields: ["referensi", "kode_referensi", "kode"]
+    }
+];
 
 function escapeHtml(value) {
     return String(value ?? "—").replace(/[&<>"']/g, (character) => ({
@@ -42,6 +89,11 @@ function formatMoney(value) {
     if (value == null || value === "") return "—";
     const amount = Number(value);
     return Number.isFinite(amount) ? rupiah.format(amount) : "—";
+}
+
+function hasPositiveAmount(value) {
+    const amount = Number(value);
+    return Number.isFinite(amount) && amount > 0;
 }
 
 function formatDate(value) {
@@ -98,14 +150,12 @@ function showError(message) {
 }
 
 function renderSummary(summary) {
-    $("summaryKbm").textContent = formatMoney(summary.kbm);
-    $("summaryTransport").textContent = formatMoney(summary.transport);
-    $("summaryBonusCard").hidden = Number(summary.bonus) === 0;
-    $("summaryBonus").textContent = formatMoney(summary.bonus);
-    $("summaryReimbursement").textContent = formatMoney(summary.reimbursement);
-    $("summaryHonorariumCard").hidden = Number(summary.honorarium) === 0;
-    $("summaryHonorarium").textContent = formatMoney(summary.honorarium);
     $("summaryTotalBersih").textContent = formatMoney(summary.total_bersih);
+    CATEGORIES.forEach((category) => {
+        const amount = summary[category.summaryKey];
+        $(category.summaryCardId).hidden = !hasPositiveAmount(amount);
+        $(category.summaryValueId).textContent = formatMoney(amount);
+    });
 }
 
 function firstValue(record, fields) {
@@ -137,52 +187,135 @@ function renderPayment(payment) {
     $("paymentAmount").textContent = formatMoney(payment.nominal_transfer);
 }
 
-function renderTransactions(transactions) {
-    const rows = transactions.filter((transaction) => !isKasbonType(transaction));
-    const hasRows = rows.length > 0;
-    $("emptyState").hidden = hasRows;
-    $("desktopTableWrap").hidden = !hasRows;
-    $("transactionCards").hidden = !hasRows;
+function transactionCategory(transaction) {
+    if (isKasbonType(transaction)) return null;
 
-    if (!hasRows) {
-        $("transactionBody").innerHTML = "";
-        $("transactionCards").innerHTML = "";
+    const typeFields = [
+        "jenis_nama",
+        "jenis_transaksi_nama",
+        "jenis_transaksi",
+        "jenis",
+        "kategori",
+        "tipe"
+    ];
+    const type = typeFields
+        .map((field) => String(transaction[field] ?? "").trim().toLowerCase())
+        .join(" ");
+
+    if (/\breimburse(?:ment)?\b/.test(type)) return "reimbursement";
+    if (/\bhonorarium\b/.test(type)) return "honorarium";
+    if (/\btransport(?:asi)?\b/.test(type)) return "transport";
+    if (/\bbonus\b/.test(type)) return "bonus";
+    if (/\bkbm\b/.test(type)) return "kbm";
+    return null;
+}
+
+function updateCategoryButtonState() {
+    $("categoryButtons").querySelectorAll("button[data-category]").forEach((button) => {
+        const isSelected = button.dataset.category === state.selectedCategory;
+        button.setAttribute("aria-expanded", String(isSelected));
+        button.classList.toggle("selected", isSelected);
+    });
+}
+
+function closeCategoryDetail() {
+    state.selectedCategory = null;
+    $("categoryDetail").hidden = true;
+    $("categoryDetailTitle").textContent = "";
+    $("categoryDetailList").innerHTML = "";
+    $("emptyCategoryDetail").hidden = true;
+    updateCategoryButtonState();
+}
+
+function renderCategoryButtons(summary) {
+    const categories = CATEGORIES.filter((category) =>
+        hasPositiveAmount(summary[category.summaryKey]));
+    $("emptyCategories").hidden = categories.length > 0;
+    $("categoryButtons").innerHTML = categories.map((category) => `
+        <button
+            class="category-button category-${category.id}"
+            type="button"
+            data-category="${category.id}"
+            aria-controls="categoryDetail"
+            aria-expanded="false"
+        >
+            <span>Detail ${escapeHtml(category.label)}</span>
+            <strong>${escapeHtml(formatMoney(summary[category.summaryKey]))}</strong>
+        </button>
+    `).join("");
+    closeCategoryDetail();
+}
+
+function renderCategoryDetail(category) {
+    const rows = state.transactions.filter((transaction) =>
+        transactionCategory(transaction) === category.id);
+    $("categoryDetailTitle").textContent = `Detail ${category.label}`;
+    $("categoryDetail").hidden = false;
+    $("emptyCategoryDetail").hidden = rows.length > 0;
+
+    if (rows.length === 0) {
+        $("categoryDetailList").innerHTML = "";
         return;
     }
 
-    $("transactionBody").innerHTML = rows.map((transaction) => `
-        <tr>
-            <td>${escapeHtml(formatDate(transaction.tanggal))}</td>
-            <td>${escapeHtml(transaction.jenis_nama)}</td>
-            <td>${escapeHtml(transaction.referensi)}</td>
-            <td>${escapeHtml(transaction.catatan)}</td>
-            <td>${escapeHtml(formatMoney(transaction.nominal))}</td>
-        </tr>
-    `).join("");
+    $("categoryDetailList").innerHTML = rows.map((transaction) => {
+        const details = [
+            { label: "Tanggal", value: formatDate(transaction.tanggal) },
+            {
+                label: category.referenceLabel,
+                value: firstValue(transaction, category.referenceFields)
+            }
+        ];
 
-    $("transactionCards").innerHTML = rows.map((transaction) => `
-        <article class="transaction-card">
-            <header>
-                <h3>${escapeHtml(transaction.jenis_nama)}</h3>
-                <span class="transaction-amount">${escapeHtml(formatMoney(transaction.nominal))}</span>
-            </header>
-            <dl>
-                <div><dt>Tanggal</dt><dd>${escapeHtml(formatDate(transaction.tanggal))}</dd></div>
-                <div><dt>Referensi</dt><dd>${escapeHtml(transaction.referensi)}</dd></div>
-                <div><dt>Keterangan</dt><dd>${escapeHtml(transaction.catatan)}</dd></div>
-            </dl>
-        </article>
-    `).join("");
+        if (category.id === "kbm") {
+            const group = firstValue(transaction, [
+                "kelompok_belajar",
+                "kelompok_belajar_nama",
+                "kelompok"
+            ]);
+            if (group != null) details.push({ label: "Kelompok belajar", value: group });
+        } else {
+            details.push({
+                label: "Catatan",
+                value: firstValue(transaction, ["catatan", "keterangan"])
+            });
+        }
+
+        details.push({ label: "Nominal", value: formatMoney(transaction.nominal) });
+
+        return `
+            <article class="category-transaction-card category-${category.id}">
+                <dl>
+                    ${details.map((detail) => `
+                        <div>
+                            <dt>${escapeHtml(detail.label)}</dt>
+                            <dd>${escapeHtml(detail.value)}</dd>
+                        </div>
+                    `).join("")}
+                </dl>
+            </article>
+        `;
+    }).join("");
 }
 
 function render(data) {
     renderSummary(data.ringkasan);
     renderPayment(data.pembayaran);
-    renderTransactions(data.transaksi);
+    state.transactions = data.transaksi.filter((transaction) => !isKasbonType(transaction));
+    renderCategoryButtons(data.ringkasan);
     $("pageMessage").textContent = "";
     $("retryButton").hidden = true;
     $("loadingState").hidden = true;
     $("financeContent").hidden = false;
+}
+
+function selectCategory(categoryId) {
+    const category = CATEGORIES.find((item) => item.id === categoryId);
+    if (!category) return;
+
+    state.selectedCategory = category.id;
+    renderCategoryDetail(category);
+    updateCategoryButtonState();
 }
 
 async function loadPeriod() {
@@ -249,6 +382,11 @@ function handleInitError(error) {
 }
 
 $("periodInput").addEventListener("change", loadPeriod);
+$("categoryButtons").addEventListener("click", (event) => {
+    const button = event.target.closest("button[data-category]");
+    if (button) selectCategory(button.dataset.category);
+});
+$("closeCategoryDetail").addEventListener("click", closeCategoryDetail);
 $("retryButton").addEventListener("click", () => {
     if ($("periodInput").value) {
         void loadPeriod();

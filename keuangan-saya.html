@@ -51,13 +51,29 @@
         </div>
 
         <div id="financeContent" hidden>
-          <section class="finance-summary" aria-label="Ringkasan keuangan">
-            <article class="summary-card"><span>Fee KBM</span><strong id="summaryKbm">—</strong></article>
-            <article class="summary-card"><span>Transport</span><strong id="summaryTransport">—</strong></article>
-            <article id="summaryBonusCard" class="summary-card"><span>Bonus</span><strong id="summaryBonus">—</strong></article>
-            <article class="summary-card"><span>Reimbursement</span><strong id="summaryReimbursement">—</strong></article>
-            <article id="summaryHonorariumCard" class="summary-card"><span>Honorarium</span><strong id="summaryHonorarium">—</strong></article>
-            <article class="summary-card total-card"><span>Total Perolehan</span><strong id="summaryTotalBersih">—</strong></article>
+          <section class="finance-total" aria-label="Total perolehan">
+            <article class="summary-card total-card">
+              <span>Total Perolehan</span>
+              <strong id="summaryTotalBersih">—</strong>
+            </article>
+          </section>
+
+          <section id="financeSummary" class="finance-summary" aria-label="Rincian ringkasan perolehan">
+            <article id="summaryKbmCard" class="summary-card category-kbm">
+              <span>KBM</span><strong id="summaryKbm">—</strong>
+            </article>
+            <article id="summaryTransportCard" class="summary-card category-transport">
+              <span>Transport</span><strong id="summaryTransport">—</strong>
+            </article>
+            <article id="summaryReimbursementCard" class="summary-card category-reimbursement">
+              <span>Reimbursement</span><strong id="summaryReimbursement">—</strong>
+            </article>
+            <article id="summaryBonusCard" class="summary-card category-bonus">
+              <span>Bonus</span><strong id="summaryBonus">—</strong>
+            </article>
+            <article id="summaryHonorariumCard" class="summary-card category-honorarium">
+              <span>Honorarium</span><strong id="summaryHonorarium">—</strong>
+            </article>
           </section>
 
           <section class="card payment-card" aria-labelledby="paymentTitle">
@@ -79,29 +95,26 @@
           <section class="card transactions-card" aria-labelledby="transactionsTitle">
             <div class="section-heading">
               <div>
-                <h2 id="transactionsTitle">Riwayat Transaksi</h2>
-                <p>Transaksi pada periode yang dipilih.</p>
+                <h2 id="transactionsTitle">Detail Perolehan</h2>
+                <p>Pilih kategori untuk melihat rincian transaksi.</p>
               </div>
             </div>
-            <div id="emptyState" class="finance-empty" hidden>
-              <strong>Belum ada transaksi</strong>
-              <p>Belum ada transaksi keuangan pada periode ini.</p>
+            <div id="categoryButtons" class="category-buttons" aria-label="Kategori detail perolehan"></div>
+            <div id="emptyCategories" class="finance-empty" hidden>
+              <strong>Belum ada perolehan</strong>
+              <p>Tidak ada kategori perolehan bernilai lebih dari nol pada periode ini.</p>
             </div>
-            <div id="desktopTableWrap" class="desktop-table-wrap" hidden>
-              <table class="kbm-table transaction-table">
-                <thead>
-                  <tr>
-                    <th>Tanggal</th>
-                    <th>Jenis</th>
-                    <th>Referensi</th>
-                    <th>Keterangan</th>
-                    <th>Nominal</th>
-                  </tr>
-                </thead>
-                <tbody id="transactionBody"></tbody>
-              </table>
+            <div id="categoryDetail" class="category-detail" aria-live="polite" hidden>
+              <div class="category-detail-heading">
+                <h3 id="categoryDetailTitle"></h3>
+                <button id="closeCategoryDetail" class="secondary-button" type="button">Tutup detail</button>
+              </div>
+              <div id="emptyCategoryDetail" class="finance-empty" hidden>
+                <strong>Detail belum tersedia</strong>
+                <p>Tidak ada transaksi untuk kategori ini pada periode yang dipilih.</p>
+              </div>
+              <div id="categoryDetailList" class="category-detail-list"></div>
             </div>
-            <div id="transactionCards" class="transaction-cards" hidden></div>
           </section>
         </div>
       </main>
