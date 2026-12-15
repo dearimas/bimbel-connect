@@ -324,7 +324,7 @@
                     menuGrid.querySelectorAll("[data-level-2-only]");
 
                 const existingMenus =
-                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-izin-menu]):not([data-estimasi-fee-menu]):not([data-pembayaran-fee-menu]):not([data-transaksi-tentor-menu])");
+                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-izin-menu]):not([data-estimasi-fee-menu]):not([data-pembayaran-fee-menu]):not([data-transaksi-tentor-menu]):not([data-laporan-transaksi-tentor-menu])");
 
                 const isLevelTwo =
                     Number(staff.level) === 2;
@@ -347,6 +347,8 @@
                 if (pembayaranFeeMenu) pembayaranFeeMenu.hidden = ![3, 4].includes(Number(staff.level));
                 const transaksiTentorMenu = menuGrid.querySelector("[data-transaksi-tentor-menu]");
                 if (transaksiTentorMenu) transaksiTentorMenu.hidden = ![3, 4].includes(Number(staff.level));
+                const laporanTransaksiTentorMenu = menuGrid.querySelector("[data-laporan-transaksi-tentor-menu]");
+                if (laporanTransaksiTentorMenu) laporanTransaksiTentorMenu.hidden = ![3, 4].includes(Number(staff.level));
 
                 menuGrid.hidden = false;
 

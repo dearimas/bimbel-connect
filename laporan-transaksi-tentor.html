@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Laporan Transaksi Tentor - Bimbel Connect</title>
+<link rel="icon" href="icon.ico"><link rel="stylesheet" href="assets/css/dashboard.css"><link rel="stylesheet" href="assets/css/kbm.css"><link rel="stylesheet" href="assets/css/internal-mobile.css"><link rel="stylesheet" href="assets/css/input-transaksi-tentor.css"><link rel="stylesheet" href="assets/css/app-theme.css"><link rel="stylesheet" href="assets/css/laporan-transaksi-tentor.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="internal-page"><div class="page">
+<header class="internal-hero"><div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Beranda</a></div><div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Riwayat transaksi tentor</p><h1>Laporan Transaksi Tentor</h1><div class="profile-detail" id="profileDetail">Memeriksa sesi...</div></div></div></header>
+<main class="content kbm-content transaction-content report-content"><div id="pageMessage" class="page-message" role="status" aria-live="polite"></div><div id="loadingState" class="list-state" role="status">Memeriksa sesi dan akses...</div>
+<section id="reportSection" hidden><section class="input-card report-filter"><h2 class="section-title">Filter laporan</h2><form id="filterForm" class="report-filter-grid">
+<label class="form-field">Tentor<select id="teacherFilter"><option value="">Semua tentor</option></select></label><label class="form-field">Dari tanggal<input id="dateFrom" type="date" required></label><label class="form-field">Sampai tanggal<input id="dateTo" type="date" required></label><button class="primary-button" type="submit">Tampilkan</button></form></section>
+<section class="input-card report-table-card"><div class="report-card-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="resultSummary" class="section-subtitle"></p></div><strong id="totalAmount" class="report-total">Rp 0</strong></div>
+<div id="resultState" class="list-state">Tentukan filter untuk melihat transaksi.</div><div class="report-table-wrap" id="tableWrap" hidden><table><thead><tr><th>Tanggal</th><th>Kode transaksi</th><th>Tentor</th><th>Jenis transaksi</th><th>Nominal</th><th>Catatan</th><th>Aksi</th></tr></thead><tbody id="reportRows"></tbody></table></div><div id="reportCards" class="report-cards" hidden></div></section></section>
+</main><footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer></div>
+<dialog id="editDialog" class="transaction-dialog"><form id="editForm" class="input-card transaction-form" novalidate><div><h2 class="section-title">Edit transaksi</h2><p id="editCode" class="section-subtitle"></p></div>
+<label class="form-field">Jenis transaksi<select id="editType" required></select></label><label class="form-field">Tanggal transaksi<input id="editDate" type="date" required></label><label class="form-field">Nominal (Rupiah)<span class="rupiah-input"><span aria-hidden="true">Rp</span><input id="editAmount" type="text" inputmode="numeric" autocomplete="off" required></span></label><label class="form-field">Catatan<textarea id="editNote" rows="4" maxlength="2000"></textarea></label>
+<p id="dialogMessage" class="dialog-message" role="status" aria-live="polite"></p><div class="transaction-actions"><button id="saveEdit" class="primary-button" type="submit">Simpan perubahan</button><button id="closeDialog" class="secondary-button" type="button">Tutup</button></div></form></dialog>
+<script src="assets/js/laporan-transaksi-tentor.js"></script></body></html>
