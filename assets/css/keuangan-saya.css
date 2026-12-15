@@ -92,6 +92,8 @@ body.internal-page .finance-total .total-card strong {
     border-radius: var(--bc-radius);
 }
 .category-transaction-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px 14px; margin: 0; }
+.category-transaction-card.category-kbm dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.category-kbm .category-group-detail { grid-column: 2; }
 .category-transaction-card dl div { min-width: 0; }
 .category-transaction-card dt { color: var(--bc-muted); font-size: 11px; }
 .category-transaction-card dd { margin: 3px 0 0; color: var(--bc-text); font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }

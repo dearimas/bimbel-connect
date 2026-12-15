@@ -15,7 +15,13 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
     year: "numeric",
     timeZone: "Asia/Jakarta"
 });
-const state = { requestId: 0, transactions: [], selectedCategory: null, groups: new Map() };
+const state = {
+    requestId: 0,
+    transactions: [],
+    selectedCategory: null,
+    groups: new Map(),
+    kbmGroups: new Map()
+};
 const CATEGORIES = [
     {
         id: "kbm",
@@ -165,15 +171,40 @@ function firstValue(record, fields) {
     return null;
 }
 
-async function loadGroups() {
-    const { data, error } = await supabaseClient
-        .from("kelompok_belajar")
-        .select("kode,nama,tingkat");
-    if (error) {
-        console.warn("Keuangan Saya: kelompok belajar tidak dapat dimuat.", error?.code || "unknown");
-        return;
+async function loadGroups(transactions) {
+    const references = [...new Set(transactions
+        .filter((transaction) => transactionCategory(transaction) === "kbm")
+        .map((transaction) => firstValue(transaction, CATEGORIES[0].referenceFields))
+        .filter((reference) => reference != null)
+        .map(String))];
+
+    const [groupsResult, kbmResult] = await Promise.all([
+        supabaseClient
+            .from("kelompok_belajar")
+            .select("kode,nama,tingkat"),
+        references.length
+            ? supabaseClient
+                .from("kbm")
+                .select("kode,kelompok_belajar_kode")
+                .in("kode", references)
+            : Promise.resolve({ data: [], error: null })
+    ]);
+
+    if (groupsResult.error) {
+        console.warn("Keuangan Saya: kelompok belajar tidak dapat dimuat.", groupsResult.error?.code || "unknown");
     }
-    state.groups = new Map((data || []).map((group) => [String(group.kode), group]));
+
+    if (kbmResult.error) {
+        console.warn("Keuangan Saya: kelompok pada transaksi KBM tidak dapat dimuat.", kbmResult.error?.code || "unknown");
+    }
+
+    return {
+        groups: new Map((groupsResult.data || []).map((group) => [String(group.kode), group])),
+        kbmGroups: new Map((kbmResult.data || []).map((row) => [
+            String(row.kode),
+            row.kelompok_belajar_kode
+        ]))
+    };
 }
 
 function resolveGroup(transaction) {
@@ -185,10 +216,11 @@ function resolveGroup(transaction) {
         "kelompok_kode",
         "kode_kelompok",
         "kelompok_belajar_kode_kbm"
-    ]) || (typeof transaction.kelompok_belajar === "string"
-        && state.groups.has(String(transaction.kelompok_belajar))
-        ? transaction.kelompok_belajar
-        : nestedGroup?.kode);
+    ]) || state.kbmGroups.get(String(firstValue(transaction, CATEGORIES[0].referenceFields))) ||
+        (typeof transaction.kelompok_belajar === "string" &&
+            state.groups.has(String(transaction.kelompok_belajar))
+            ? transaction.kelompok_belajar
+            : nestedGroup?.kode);
     const masterGroup = code != null ? state.groups.get(String(code)) : null;
     const name = nestedGroup?.nama
         || firstValue(transaction, [
@@ -323,9 +355,9 @@ function renderCategoryDetail(category) {
             }
         ];
 
+        let group = null;
         if (category.id === "kbm") {
-            const group = resolveGroup(transaction);
-            if (group != null) details.push({ label: "Kelompok belajar", value: group });
+            group = resolveGroup(transaction);
         } else {
             details.push({
                 label: "Catatan",
@@ -334,12 +366,19 @@ function renderCategoryDetail(category) {
         }
 
         details.push({ label: "Nominal", value: formatMoney(transaction.nominal) });
+        if (group != null) {
+            details.push({
+                label: "Kelompok belajar",
+                value: group,
+                className: "category-group-detail"
+            });
+        }
 
         return `
             <article class="category-transaction-card category-${category.id}">
                 <dl>
                     ${details.map((detail) => `
-                        <div>
+                        <div${detail.className ? ` class="${detail.className}"` : ""}>
                             <dt>${escapeHtml(detail.label)}</dt>
                             <dd>${escapeHtml(detail.value)}</dd>
                         </div>
@@ -386,7 +425,6 @@ async function loadPeriod() {
     $("loadingState").hidden = false;
 
     try {
-        await loadGroups();
         const { data, error } = await supabaseClient.rpc(
             "keuangan_tentor_saya",
             { p_periode: `${period}-01` }
@@ -394,7 +432,15 @@ async function loadPeriod() {
         if (error) throw error;
 
         const response = parseResponse(data);
-        if (requestId === state.requestId) render(response);
+        if (requestId === state.requestId) {
+            state.transactions = response.transaksi.filter((transaction) => !isKasbonType(transaction));
+            const groups = await loadGroups(state.transactions);
+            if (requestId === state.requestId) {
+                state.groups = groups.groups;
+                state.kbmGroups = groups.kbmGroups;
+                render(response);
+            }
+        }
     } catch (error) {
         console.error("Keuangan Saya: data tidak dapat dimuat.", error?.code || "unknown");
         if (requestId === state.requestId) {
