@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { actor: null, isAdmin: false, kinds: [], groups: [], teachers: [], rows: [], edit: false, editIzinRefno: null };
+const state = { actor: null, isAdmin: false, kinds: [], groups: [], teachers: [], rows: [], edit: false, editIzinRefno: null, attendance: [], attendanceOriginalGroup: null };
 const kindNames = new Map();
 const groupMap = new Map();
 const teacherMap = new Map();
@@ -122,6 +122,13 @@ async function loadGroups(kindCode, selectedCode = "") {
     if (selectedCode && state.groups.some((g) => g.kode === selectedCode)) select.value = selectedCode;
 }
 
+const supportsAttendance = (kind) => ["REG", "PRK"].includes(kind);
+function renderAttendance(){const section=$("attendanceSection"),visible=supportsAttendance($("formJenis").value)&&$("formKelompok").value&&!$("formJamKosong").checked;section.hidden=!visible;if(!visible)return;const present=state.attendance.filter(s=>s.hadir).length;$("attendanceTotal").textContent=`${state.attendance.length} siswa`;$(
+"attendanceSummary").textContent=`${present} hadir · ${state.attendance.length-present} tidak hadir`;$("attendanceList").innerHTML=state.attendance.map((s,i)=>`<label class="attendance-item"><input type="checkbox" data-attendance-index="${i}" ${s.hadir?"checked":""}><span>${escapeHtml(s.nama)}</span><small>${s.hadir?"Hadir":"Tidak hadir"}</small></label>`).join("")||'<p class="attendance-empty">Tidak ada siswa pada data absensi ini.</p>';$("attendanceList").querySelectorAll("input").forEach(input=>input.addEventListener("change",()=>{const s=state.attendance[Number(input.dataset.attendanceIndex)];s.hadir=input.checked;input.closest("label").querySelector("small").textContent=input.checked?"Hadir":"Tidak hadir";renderAttendanceCounts();}));}
+function renderAttendanceCounts(){const present=state.attendance.filter(s=>s.hadir).length;$("attendanceSummary").textContent=`${present} hadir · ${state.attendance.length-present} tidak hadir`;}
+async function loadActiveAttendance(groupCode){const {data:members,error}=await supabaseClient.from("kelompok_belajar_anggota").select("siswa_kode").eq("kelompok_belajar_kode",groupCode).eq("aktif",true);if(error)throw error;const codes=[...new Set((members||[]).map(m=>m.siswa_kode).filter(Boolean))];if(!codes.length){state.attendance=[];renderAttendance();return;}const {data:students,error:studentError}=await supabaseClient.from("master_siswa").select("kode,nama").in("kode",codes).order("nama",{ascending:true});if(studentError)throw studentError;state.attendance=(students||[]).map(s=>({siswa_kode:s.kode,nama:s.nama||s.kode,hadir:true}));renderAttendance();}
+async function loadSavedAttendance(kbmCode){const {data:records,error}=await supabaseClient.from("kbm_absensi").select("siswa_kode,hadir").eq("kbm_kode",kbmCode);if(error)throw error;const saved=records||[],codes=[...new Set(saved.map(r=>r.siswa_kode).filter(Boolean))];if(!codes.length){state.attendance=[];renderAttendance();return;}const {data:students,error:studentError}=await supabaseClient.from("master_siswa").select("kode,nama").in("kode",codes);if(studentError)throw studentError;const names=new Map((students||[]).map(s=>[s.kode,s.nama]));state.attendance=saved.map(r=>({siswa_kode:r.siswa_kode,nama:names.get(r.siswa_kode)||r.siswa_kode,hadir:Boolean(r.hadir)}));renderAttendance();}
+
 async function loadRows() {
     showMessage("");
     $("listState").hidden = false; $("listState").textContent = "Memuat data KBM...";
@@ -188,7 +195,7 @@ function renderRows() {
 
 function resetForm() {
     $("kbmForm").reset(); $("formCode").value = ""; $("formDate").value = localToday(); $("formJenis").value = "";
-    state.editIzinRefno = null;
+    state.editIzinRefno = null; state.attendance = []; state.attendanceOriginalGroup = null; renderAttendance();
     $("formKelompok").innerHTML = '<option value="">Pilih jenis terlebih dahulu</option>'; $("formKelompok").disabled = true;
     $("formStart").value = ""; $("formEnd").value = ""; $("startTimeButton").textContent = "Pilih jam"; $("endTimeButton").textContent = "Pilih jam";
     $("formDate").disabled = false;
@@ -210,10 +217,11 @@ async function openForm(row = null) {
         $("formCode").value = row.kode; $("formDate").value = row.tanggal; $("formJenis").value = groupMap.get(row.kelompok_belajar_kode)?.jenis_bimbingan_kode || "";
         $("formDate").disabled = true;
         $("formJenis").disabled = true;
-        await loadGroups($("formJenis").value, row.kelompok_belajar_kode); $("formTentor").value = row.tentor_kode;
+        await loadGroups($("formJenis").value, row.kelompok_belajar_kode); $("formTentor").value = row.tentor_kode; state.attendanceOriginalGroup = row.kelompok_belajar_kode;
         $("formStart").value = timeText(row.jam_mulai) === "—" ? "" : timeText(row.jam_mulai); $("startTimeButton").textContent = $("formStart").value || "Pilih jam";
         $("formEnd").value = timeText(row.jam_selesai) === "—" ? "" : timeText(row.jam_selesai); $("endTimeButton").textContent = $("formEnd").value || "Pilih jam";
         $("formJamKosong").checked = Boolean(row.jam_kosong); $("formMateri").value = row.materi || ""; $("formCatatan").value = row.catatan || ""; applyEmptyRules();
+        if (!row.jam_kosong && supportsAttendance($("formJenis").value)) await loadSavedAttendance(row.kode);
     }
     $("kbmDialog").showModal();
 }
@@ -239,11 +247,12 @@ async function saveKbm(event) {
     const validation = validateForm(); if (validation) { $("formMessage").textContent = validation; return; }
     const code = $("formCode").value, empty = $("formJamKosong").checked;
     const izinRefno = $("formIzinRefno")?.value.trim() || state.editIzinRefno || null;
-    const params = { p_tanggal: $("formDate").value, p_jenis_kode: $("formJenis").value, p_kelompok_kode: $("formKelompok").value, p_tentor_kode: state.isAdmin ? $("formTentor").value : null, p_jam_mulai: $("formStart").value, p_jam_selesai: empty ? null : $("formEnd").value, p_jam_kosong: empty, p_materi: $("formMateri").value.trim() || null, p_catatan: $("formCatatan").value.trim() || null };
+    const attendance = !empty && supportsAttendance($("formJenis").value) ? state.attendance.map(({ siswa_kode, hadir }) => ({ siswa_kode, hadir })) : [];
+    const params = { p_tanggal: $("formDate").value, p_jenis_kode: $("formJenis").value, p_kelompok_kode: $("formKelompok").value, p_tentor_kode: state.isAdmin ? $("formTentor").value : null, p_jam_mulai: $("formStart").value, p_jam_selesai: empty ? null : $("formEnd").value, p_jam_kosong: empty, p_materi: $("formMateri").value.trim() || null, p_catatan: $("formCatatan").value.trim() || null, p_absensi: attendance };
     const button = $("saveKbmButton"); button.disabled = true; button.textContent = "Menyimpan..."; $("formMessage").textContent = "";
     try {
         const { error } = code
-            ? await supabaseClient.rpc("kbm_update_with_izin", { p_kode: code, p_kelompok_kode: params.p_kelompok_kode, p_tentor_kode: params.p_tentor_kode, p_jam_mulai: params.p_jam_mulai, p_jam_selesai: params.p_jam_selesai, p_jam_kosong: params.p_jam_kosong, p_materi: params.p_materi, p_catatan: params.p_catatan, p_izin_refno: izinRefno })
+            ? await supabaseClient.rpc("kbm_update_with_izin", { p_kode: code, p_kelompok_kode: params.p_kelompok_kode, p_tentor_kode: params.p_tentor_kode, p_jam_mulai: params.p_jam_mulai, p_jam_selesai: params.p_jam_selesai, p_jam_kosong: params.p_jam_kosong, p_materi: params.p_materi, p_catatan: params.p_catatan, p_izin_refno: izinRefno, p_absensi: params.p_absensi })
             : await supabaseClient.rpc("kbm_create_with_izin", { ...params, p_izin_refno: izinRefno });
         if (error) throw error;
         $("kbmDialog").close(); showMessage("KBM berhasil disimpan."); await loadRows();
@@ -272,7 +281,8 @@ function openDetail(row) {
 
 function bindEvents() {
     $("addKbmButton").addEventListener("click", () => openForm());
-    $("formJenis").addEventListener("change", async (e) => { $("formKelompok").value = ""; await loadGroups(e.target.value); });
+    $("formJenis").addEventListener("change", async (e) => { state.attendance=[]; $("formKelompok").value = ""; await loadGroups(e.target.value); renderAttendance(); });
+    $("formKelompok").addEventListener("change", async () => { const group=$("formKelompok").value;if(!group)return;try{await loadActiveAttendance(group);}catch(error){$("formMessage").textContent=getErrorMessage(error);} });
     $("formJamKosong").addEventListener("change", applyEmptyRules);
     $("kbmForm").addEventListener("submit", saveKbm);
     document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => button.closest("dialog").close()));
