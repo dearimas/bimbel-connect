@@ -71,7 +71,7 @@
         <div class="menu-grid" id="menuGrid" hidden>
           <!-- Pembayaran -->
 
-          <a href="pembayaran.html" class="menu-card payment">
+          <a href="pembayaran.html" class="menu-card payment" data-access-level="3" data-allow-level-1>
             <div class="menu-icon">💳</div>
 
             <h3>Pembayaran</h3>
@@ -83,7 +83,7 @@
 
           <!-- Laporan Pembayaran -->
 
-          <a href="laporan-pembayaran.html" class="menu-card payment-report">
+          <a href="laporan-pembayaran.html" class="menu-card payment-report" data-access-level="3" data-allow-level-1>
             <div class="menu-icon">📊</div>
 
             <h3>Laporan Pembayaran</h3>
@@ -95,7 +95,7 @@
 
           <!-- Pengeluaran -->
 
-          <a href="pengeluaran.html" class="menu-card expense">
+          <a href="pengeluaran.html" class="menu-card expense" data-access-level="3" data-allow-level-1>
             <div class="menu-icon">💸</div>
 
             <h3>Pengeluaran</h3>
@@ -107,7 +107,7 @@
 
           <!-- Laporan Pengeluaran -->
 
-          <a href="laporan-pengeluaran.html" class="menu-card expense-report">
+          <a href="laporan-pengeluaran.html" class="menu-card expense-report" data-access-level="3" data-allow-level-1>
             <div class="menu-icon">📋</div>
 
             <h3>Laporan Pengeluaran</h3>
@@ -119,7 +119,7 @@
 
           <!-- Fee Tentor -->
 
-          <a href="laporan-fee-tentor.html" class="menu-card teacher-fee">
+          <a href="laporan-fee-tentor.html" class="menu-card teacher-fee" data-access-level="3" data-allow-level-1>
             <div class="menu-icon">👨‍🏫</div>
 
             <h3>Laporan Fee Tentor</h3>
@@ -129,7 +129,7 @@
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="keuangan-saya.html" class="menu-card teacher-fee" data-level-2-only>
+          <a href="keuangan-saya.html" class="menu-card teacher-fee" data-access-level="2" hidden>
             <div class="menu-icon">Rp</div>
 
             <h3>Keuangan Saya</h3>
@@ -139,28 +139,28 @@
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="pembayaran-fee.html" class="menu-card teacher-fee" data-pembayaran-fee-menu hidden>
+          <a href="pembayaran-fee.html" class="menu-card teacher-fee" data-access-level="3" hidden>
             <div class="menu-icon">Rp</div>
             <h3>Pembayaran Fee</h3>
             <p>Rekap dan catat pembayaran fee tentor.</p>
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="input-transaksi-tentor.html" class="menu-card teacher-fee" data-transaksi-tentor-menu hidden>
+          <a href="input-transaksi-tentor.html" class="menu-card teacher-fee" data-access-level="4" hidden>
             <div class="menu-icon">🧾</div>
             <h3>Input Transaksi Tentor</h3>
             <p>Catat transport, bonus, reimbursement, dan honorarium tentor.</p>
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="laporan-transaksi-tentor.html" class="menu-card teacher-fee" data-laporan-transaksi-tentor-menu hidden>
+          <a href="laporan-transaksi-tentor.html" class="menu-card teacher-fee" data-access-level="4" hidden>
             <div class="menu-icon">📊</div>
             <h3>Laporan Transaksi Tentor</h3>
             <p>Lihat dan kelola transaksi tentor berdasarkan periode.</p>
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="izin.html" class="menu-card expense-report" data-izin-menu>
+          <a href="izin.html" class="menu-card expense-report" data-access-level="2">
             <div class="menu-icon">📝</div>
 
             <h3>Izin</h3>
@@ -170,7 +170,7 @@
             <div class="menu-arrow">→</div>
           </a>
 
-          <a href="kbm.html" class="menu-card payment" data-kbm-menu>
+          <a href="kbm.html" class="menu-card payment" data-access-level="2" data-allow-level-1>
             <div class="menu-icon">📚</div>
 
             <h3>KBM</h3>
@@ -183,7 +183,8 @@
           <a
             href="rekap-bimbingan.html"
             class="menu-card expense-report"
-            data-kbm-recap-menu
+            data-access-level="2"
+            data-allow-level-1
           >
             <div class="menu-icon">📋</div>
 
@@ -197,7 +198,8 @@
           <a
             href="laporan-fee-tentor.html"
             class="menu-card teacher-fee"
-            data-estimasi-fee-menu
+            data-access-level="2"
+            data-allow-level-1
           >
             <div class="menu-icon">👨‍🏫</div>
 

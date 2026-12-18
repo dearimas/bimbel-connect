@@ -465,7 +465,7 @@ async function init() {
     if (staffError) throw staffError;
 
     $("loadingState").hidden = true;
-    if (!staff || Number(staff.level) !== 2) {
+    if (!staff || ![2, 3, 4].includes(Number(staff.level))) {
         $("pageMessage").textContent = "Halaman ini hanya tersedia untuk tentor.";
         return;
     }

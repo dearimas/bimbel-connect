@@ -320,35 +320,16 @@
                 const menuGrid =
                     document.getElementById("menuGrid");
 
-                const levelTwoMenus =
-                    menuGrid.querySelectorAll("[data-level-2-only]");
-
-                const existingMenus =
-                    menuGrid.querySelectorAll(".menu-card:not([data-level-2-only]):not([data-kbm-menu]):not([data-kbm-recap-menu]):not([data-izin-menu]):not([data-estimasi-fee-menu]):not([data-pembayaran-fee-menu]):not([data-transaksi-tentor-menu]):not([data-laporan-transaksi-tentor-menu])");
-
-                const isLevelTwo =
-                    Number(staff.level) === 2;
-
-                levelTwoMenus.forEach((menu) => {
-                    menu.hidden = !isLevelTwo;
+                const currentLevel = Number(staff.level);
+                menuGrid.querySelectorAll(".menu-card[data-access-level]").forEach((menu) => {
+                    const requiredLevel = Number(menu.dataset.accessLevel);
+                    const isHierarchicalLevel = [2, 3, 4].includes(currentLevel);
+                    const isAllowedLegacyLevel = currentLevel === 1 && menu.hasAttribute("data-allow-level-1");
+                    menu.hidden = !(
+                        (isHierarchicalLevel && currentLevel >= requiredLevel) ||
+                        isAllowedLegacyLevel
+                    );
                 });
-
-                existingMenus.forEach((menu) => {
-                    menu.hidden = isLevelTwo;
-                });
-
-                const kbmMenu = menuGrid.querySelector("[data-kbm-menu]");
-                if (kbmMenu) kbmMenu.hidden = ![1, 2, 3, 4].includes(Number(staff.level));
-                const recapMenu = menuGrid.querySelector("[data-kbm-recap-menu]");
-                if (recapMenu) recapMenu.hidden = ![1, 2, 3, 4].includes(Number(staff.level));
-                const izinMenu = menuGrid.querySelector("[data-izin-menu]");
-                if (izinMenu) izinMenu.hidden = ![2, 3, 4].includes(Number(staff.level));
-                const pembayaranFeeMenu = menuGrid.querySelector("[data-pembayaran-fee-menu]");
-                if (pembayaranFeeMenu) pembayaranFeeMenu.hidden = ![3, 4].includes(Number(staff.level));
-                const transaksiTentorMenu = menuGrid.querySelector("[data-transaksi-tentor-menu]");
-                if (transaksiTentorMenu) transaksiTentorMenu.hidden = Number(staff.level) !== 4;
-                const laporanTransaksiTentorMenu = menuGrid.querySelector("[data-laporan-transaksi-tentor-menu]");
-                if (laporanTransaksiTentorMenu) laporanTransaksiTentorMenu.hidden = Number(staff.level) !== 4;
 
                 menuGrid.hidden = false;
 
