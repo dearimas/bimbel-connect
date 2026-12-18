@@ -226,7 +226,7 @@ async function initialize() {
         .eq("email", session.user.email)
         .maybeSingle();
     if (staffError) throw staffError;
-    if (!staff || ![3, 4].includes(Number(staff.level))) {
+    if (!staff || Number(staff.level) !== 4) {
         window.location.replace("dashboard.html");
         return;
     }

@@ -346,9 +346,9 @@
                 const pembayaranFeeMenu = menuGrid.querySelector("[data-pembayaran-fee-menu]");
                 if (pembayaranFeeMenu) pembayaranFeeMenu.hidden = ![3, 4].includes(Number(staff.level));
                 const transaksiTentorMenu = menuGrid.querySelector("[data-transaksi-tentor-menu]");
-                if (transaksiTentorMenu) transaksiTentorMenu.hidden = ![3, 4].includes(Number(staff.level));
+                if (transaksiTentorMenu) transaksiTentorMenu.hidden = Number(staff.level) !== 4;
                 const laporanTransaksiTentorMenu = menuGrid.querySelector("[data-laporan-transaksi-tentor-menu]");
-                if (laporanTransaksiTentorMenu) laporanTransaksiTentorMenu.hidden = ![3, 4].includes(Number(staff.level));
+                if (laporanTransaksiTentorMenu) laporanTransaksiTentorMenu.hidden = Number(staff.level) !== 4;
 
                 menuGrid.hidden = false;
 
