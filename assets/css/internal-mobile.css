@@ -30,6 +30,8 @@ body.internal-page{
 .internal-page .profile-name,.internal-page .page-heading h1,.internal-page .page-title,.internal-page .internal-title-row h1{margin:0;color:var(--text-primary);font-size:clamp(20px,3vw,26px);font-weight:800;line-height:1.2;white-space:normal}
 .internal-page .profile-detail,.internal-page .page-heading p,.internal-page .page-subtitle{margin:4px 0 0;color:var(--text-secondary);font-size:13px;line-height:1.45;white-space:normal}
 .internal-page .profile-mini{border:1px solid var(--border-soft);background:#fff}
+.internal-page #staffProfile{display:none!important}
+.internal-page #profileDetail{display:none!important}
 .internal-page .profile-label{color:var(--text-secondary)}
 .internal-page .profile-text{color:var(--text-primary)}
 .internal-page .content{width:100%;max-width:1040px;min-width:0;margin:-2px auto 0;padding:0 18px 24px;position:relative;z-index:1}
