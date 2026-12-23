@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4f7cff">
+    <title>Manajemen Paket Siswa - Bimbel Connect</title>
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <link rel="stylesheet" href="assets/css/kbm.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
+    <link rel="stylesheet" href="assets/css/app-theme.css">
+    <link rel="stylesheet" href="assets/css/manajemen-paket-siswa.css">
+</head>
+<body class="internal-page">
+    <div class="page">
+        <header class="internal-hero">
+            <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+            <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">📦</span><div><p class="internal-eyebrow">Administrasi paket belajar</p><h1>Manajemen Paket Siswa</h1><div class="profile-detail" id="profileDetail">Memeriksa akses...</div></div></div>
+        </header>
+        <main class="content package-content">
+            <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+
+            <section class="package-panel">
+                <div class="package-panel-head"><div><h2>Daftar Saldo Paket</h2><p>Ringkasan saldo memerlukan sumber mutasi yang telah ditetapkan.</p></div></div>
+                <label class="filter-field package-search">Cari kode atau nama siswa<input id="studentSearch" type="search" autocomplete="off" placeholder="Pencarian aktif setelah RPC saldo tersedia" disabled></label>
+                <div id="balanceState" class="package-state">Ringkasan saldo belum tersedia. Penentuan saldo membutuhkan RPC ringkasan dan kamus jenis mutasi saldo_paket.</div>
+                <div class="package-table-wrap" hidden><table class="package-table"><thead><tr><th>Kode siswa</th><th>Nama siswa</th><th>Jenis bimbingan</th><th>Total paket masuk</th><th>Total paket terpakai</th><th>Total paket hangus</th><th>Saldo tersedia</th></tr></thead><tbody id="balanceRows"></tbody></table></div>
+            </section>
+
+            <section class="package-panel">
+                <div class="package-panel-head"><div><h2>Riwayat Pembelian Paket</h2><p>Sumber: tabel paket_siswa, mengikuti akses baca akun.</p></div></div>
+                <div id="purchaseState" class="package-state">Memuat riwayat pembelian...</div>
+                <div class="package-table-wrap" id="purchaseTableWrap" hidden><table class="package-table"><thead><tr><th>Tanggal pembelian</th><th>Kode transaksi</th><th>Nama siswa</th><th>Jumlah paket</th><th>Nominal</th><th>Catatan</th><th>Status pembatalan</th></tr></thead><tbody id="purchaseRows"></tbody></table></div>
+            </section>
+
+            <section class="package-panel">
+                <div class="package-panel-head"><div><h2>Riwayat Mutasi Saldo</h2><p>Sumber: tabel saldo_paket. Jenis ditampilkan apa adanya tanpa menafsirkan kode.</p></div></div>
+                <div id="mutationState" class="package-state">Memuat riwayat mutasi...</div>
+                <div class="package-table-wrap" id="mutationTableWrap" hidden><table class="package-table"><thead><tr><th>Tanggal mutasi</th><th>Kode mutasi</th><th>Nama siswa</th><th>Jenis mutasi</th><th>Jumlah</th><th>Keterangan</th><th>Petugas</th></tr></thead><tbody id="mutationRows"></tbody></table></div>
+            </section>
+        </main>
+        <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    </div>
+    <script src="assets/js/manajemen-paket-siswa.js"></script>
+</body>
+</html>

@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
@@ -47,7 +47,7 @@
             />
 
             <div class="profile-info">
-              <div class="welcome">Selamat datang kembali 👋</div>
+              <div class="welcome">Selamat datang kembali ðŸ‘‹</div>
 
               <h1 class="profile-name" id="staffName">Memuat...</h1>
 
@@ -70,6 +70,60 @@
 
         <div class="menu-sections" id="menuGrid" hidden>
           <section class="menu-section">
+            <h3 class="menu-section-title">Administrasi Harian</h3>
+            <div class="menu-grid">
+<a href="registrasi-siswa.html" class="menu-card payment" data-access-level="3" hidden>
+            <div class="menu-icon">ðŸŽ“</div>
+            <h3>Registrasi Siswa</h3>
+            <p>Daftarkan siswa baru dan buat tagihan pendaftaran.</p>
+            <div class="menu-arrow">â†’</div>
+          </a>
+              <div class="menu-card payment-report menu-unavailable" data-access-level="3" aria-disabled="true">
+                <div class="menu-icon">📋</div>
+                <h3>Laporan Registrasi Siswa</h3>
+                <p>Halaman laporan belum tersedia.</p>
+              </div>
+              <a href="pembayaran.html" class="menu-card payment" data-access-level="3" data-allow-level-1>
+            <div class="menu-icon">ðŸ’³</div>
+
+            <h3>Pembayaran</h3>
+
+            <p>Input dan kelola transaksi pembayaran siswa.</p>
+
+            <div class="menu-arrow">â†’</div>
+          </a>
+              <a href="laporan-pembayaran.html" class="menu-card payment-report" data-access-level="3" data-allow-level-1>
+            <div class="menu-icon">ðŸ“Š</div>
+
+            <h3>Laporan Pembayaran</h3>
+
+            <p>Lihat rekap dan laporan pembayaran siswa.</p>
+
+            <div class="menu-arrow">â†’</div>
+          </a>
+              <a href="pengeluaran.html" class="menu-card expense" data-access-level="3" data-allow-level-1>
+            <div class="menu-icon">ðŸ’¸</div>
+
+            <h3>Pengeluaran</h3>
+
+            <p>Catat dan kelola pengeluaran bimbel.</p>
+
+            <div class="menu-arrow">â†’</div>
+          </a>
+              <a href="laporan-pengeluaran.html" class="menu-card expense-report" data-access-level="3" data-allow-level-1>
+            <div class="menu-icon">ðŸ“‹</div>
+
+            <h3>Laporan Pengeluaran</h3>
+
+            <p>Pantau dan rekap seluruh pengeluaran.</p>
+
+            <div class="menu-arrow">â†’</div>
+          </a>
+              
+              
+            </div>
+          </section>
+<section class="menu-section">
             <h3 class="menu-section-title">Operasional Tentor</h3>
             <div class="menu-grid">
               <a href="keuangan-saya.html" class="menu-card teacher-fee" data-access-level="2" hidden>
@@ -79,25 +133,25 @@
 
             <p>Lihat ringkasan keuangan dan riwayat transaksi Anda.</p>
 
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a href="izin.html" class="menu-card expense-report" data-access-level="2">
-            <div class="menu-icon">📝</div>
+            <div class="menu-icon">ðŸ“</div>
 
             <h3>Izin</h3>
 
             <p>Ajukan dan kelola izin atau pergantian tentor.</p>
 
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a href="kbm.html" class="menu-card payment" data-access-level="2" data-allow-level-1>
-            <div class="menu-icon">📚</div>
+            <div class="menu-icon">ðŸ“š</div>
 
             <h3>KBM</h3>
 
             <p>Input proses belajar mengajar.</p>
 
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a
             href="rekap-bimbingan.html"
@@ -105,13 +159,13 @@
             data-access-level="2"
             data-allow-level-1
           >
-            <div class="menu-icon">📋</div>
+            <div class="menu-icon">ðŸ“‹</div>
 
             <h3>Rekap Bimbingan</h3>
 
             <p>Laporan rangkuman sesi dan detail kegiatan mentoring Anda.</p>
 
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a
             href="laporan-fee-tentor.html"
@@ -119,90 +173,49 @@
             data-access-level="2"
             data-allow-level-1
           >
-            <div class="menu-icon">👨‍🏫</div>
+            <div class="menu-icon">ðŸ‘¨â€ðŸ«</div>
 
             <h3>Estimasi Fee</h3>
 
             <p>Laporan estimasi honorarium tentor.</p>
 
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a href="laporan-fee-tentor.html" class="menu-card teacher-fee" data-access-level="2" data-allow-level-1>
-            <div class="menu-icon">👨‍🏫</div>
+            <div class="menu-icon">ðŸ‘¨â€ðŸ«</div>
             <h3>Laporan Fee Tentor</h3>
             <p>Lihat perhitungan dan laporan fee tentor.</p>
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
             </div>
           </section>
-          <section class="menu-section">
-            <h3 class="menu-section-title">Administrasi Harian</h3>
+<section class="menu-section">
+            <h3 class="menu-section-title">Khusus Owner</h3>
             <div class="menu-grid">
-              <a href="pembayaran.html" class="menu-card payment" data-access-level="3" data-allow-level-1>
-            <div class="menu-icon">💳</div>
-
-            <h3>Pembayaran</h3>
-
-            <p>Input dan kelola transaksi pembayaran siswa.</p>
-
-            <div class="menu-arrow">→</div>
-          </a>
-              <a href="laporan-pembayaran.html" class="menu-card payment-report" data-access-level="3" data-allow-level-1>
-            <div class="menu-icon">📊</div>
-
-            <h3>Laporan Pembayaran</h3>
-
-            <p>Lihat rekap dan laporan pembayaran siswa.</p>
-
-            <div class="menu-arrow">→</div>
-          </a>
-              <a href="pengeluaran.html" class="menu-card expense" data-access-level="3" data-allow-level-1>
-            <div class="menu-icon">💸</div>
-
-            <h3>Pengeluaran</h3>
-
-            <p>Catat dan kelola pengeluaran bimbel.</p>
-
-            <div class="menu-arrow">→</div>
-          </a>
-              <a href="laporan-pengeluaran.html" class="menu-card expense-report" data-access-level="3" data-allow-level-1>
-            <div class="menu-icon">📋</div>
-
-            <h3>Laporan Pengeluaran</h3>
-
-            <p>Pantau dan rekap seluruh pengeluaran.</p>
-
-            <div class="menu-arrow">→</div>
-          </a>
-              <a href="pembayaran-fee.html" class="menu-card teacher-fee" data-access-level="3" hidden>
+<a href="pembayaran-fee.html" class="menu-card teacher-fee" data-access-level="3" hidden>
             <div class="menu-icon">Rp</div>
             <h3>Pembayaran Fee</h3>
             <p>Rekap dan catat pembayaran fee tentor.</p>
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
-              <a href="registrasi-siswa.html" class="menu-card payment" data-access-level="3" hidden>
-            <div class="menu-icon">🎓</div>
-            <h3>Registrasi Siswa</h3>
-            <p>Daftarkan siswa baru dan buat tagihan pendaftaran.</p>
-            <div class="menu-arrow">→</div>
-          </a>
-            </div>
-          </section>
-          <section class="menu-section">
-            <h3 class="menu-section-title">Khusus Owner</h3>
-            <div class="menu-grid">
               <a href="input-transaksi-tentor.html" class="menu-card teacher-fee" data-access-level="4" hidden>
-            <div class="menu-icon">🧾</div>
+            <div class="menu-icon">ðŸ§¾</div>
             <h3>Input Transaksi Tentor</h3>
             <p>Catat transport, bonus, reimbursement, dan honorarium tentor.</p>
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
               <a href="laporan-transaksi-tentor.html" class="menu-card teacher-fee" data-access-level="4" hidden>
-            <div class="menu-icon">📊</div>
+            <div class="menu-icon">ðŸ“Š</div>
             <h3>Laporan Transaksi Tentor</h3>
             <p>Lihat dan kelola transaksi tentor berdasarkan periode.</p>
-            <div class="menu-arrow">→</div>
+            <div class="menu-arrow">â†’</div>
           </a>
+              <a href="manajemen-paket-siswa.html" class="menu-card payment" data-access-level="4" hidden>
+                <div class="menu-icon">ðŸ“¦</div>
+                <h3>Manajemen Paket Siswa</h3>
+                <p>Lihat saldo paket dan riwayat mutasi siswa.</p>
+                <div class="menu-arrow">â†’</div>
+              </a>
             </div>
           </section>
         </div>

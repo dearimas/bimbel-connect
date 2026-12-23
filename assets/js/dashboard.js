@@ -332,6 +332,8 @@
                 });
                 menuGrid.querySelectorAll(".menu-section").forEach((section) => {
                     section.hidden = !section.querySelector(".menu-card:not([hidden])");
+                    const heading = section.querySelector(".menu-section-title");
+                    if (heading) heading.hidden = currentLevel === 2 && heading.textContent.trim() === "Operasional Tentor";
                 });
 
                 menuGrid.hidden = false;
