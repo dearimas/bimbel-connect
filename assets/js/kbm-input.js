@@ -6,10 +6,10 @@ const $ = (id) => document.getElementById(id);
 const state = { actor: null, isAdmin: false, groups: [], attendance: [] };
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" })[c]);
 const todayJakarta = () => { const parts=Object.fromEntries(new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Jakarta",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date()).filter(part=>part.type!=="literal").map(part=>[part.type,part.value])); return `${parts.year}-${parts.month}-${parts.day}`; };
-const KBM_DATE_ERROR = "Tanggal KBM hanya boleh hari ini atau maksimal 2 hari sebelumnya. Tanggal dikembalikan ke hari ini.";
+const KBM_DATE_ERROR = "Tanggal KBM tidak sesuai dengan batas tanggal akun. Tanggal dikembalikan ke hari ini.";
 function shiftDate(isoDate, days) { const date = new Date(`${isoDate}T00:00:00Z`); date.setUTCDate(date.getUTCDate() + days); return date.toISOString().slice(0, 10); }
-function allowedKbmDate(isoDate) { const today = todayJakarta(); return Boolean(isoDate) && isoDate >= shiftDate(today, -2) && isoDate <= today; }
-function setDateBounds() { const today = todayJakarta(); $("formDate").min = shiftDate(today, -2); $("formDate").max = today; }
+function allowedKbmDate(isoDate) { const today = todayJakarta(); if (!isoDate || isoDate > today) return false; return state.actor?.level === 4 || ([2, 3].includes(state.actor?.level) && isoDate >= shiftDate(today, -2)); }
+function setDateBounds() { const today = todayJakarta(), input = $("formDate"); if (state.actor?.level === 4) input.removeAttribute("min"); else input.min = shiftDate(today, -2); input.max = today; }
 function rejectInvalidDate() { $("formMessage").textContent = KBM_DATE_ERROR; $("formDate").value = todayJakarta(); }
 function friendlyError(error) { const message = error?.message || "Terjadi kesalahan."; if (error?.code === "PGRST202" || error?.code === "42883" || /function .* does not exist|could not find the function|schema cache/i.test(message)) return "RPC backend KBM tidak ditemukan. Periksa deployment fungsi RPC."; if (/tanggal kbm hanya boleh|tanggal kbm hanya dapat diinput|tanggal.*lebih dari dua hari|tanggal.*masa depan/i.test(message)) return KBM_DATE_ERROR; if (/duplicate|ux_kbm_jadwal_aktif/i.test(message)) return "Jadwal kelompok pada jam mulai tersebut sudah terdaftar."; return message; }
 
@@ -36,13 +36,13 @@ async function loadActor() {
 async function initInput() {
     $("saveKbmButton").disabled=true;
     $("formTentorWrap").hidden=true;
-    setDateBounds();
     $("formDate").value=todayJakarta();
     bindInput();
     const { data:{user}, error:userError } = await supabaseClient.auth.getUser();
     if (userError) throw userError;
     if (!user) { location.href = "index.html"; return; }
     state.actor = await loadActor();
+    setDateBounds();
     state.isAdmin = [3, 4].includes(state.actor.level);
     $("formTentorWrap").hidden = !state.isAdmin;
     $("profileDetail").textContent = `${user.email || "Akun"} · ${state.actor.kode}`;

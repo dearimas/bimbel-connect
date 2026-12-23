@@ -27,7 +27,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS ux_kbm_jadwal_aktif
     WHERE coalesce(jam_kosong, false) = false AND coalesce(batal, false) = false;
 
 CREATE OR REPLACE FUNCTION public.kbm_actor()
-RETURNS TABLE(actor_kode varchar, is_admin boolean)
+RETURNS TABLE(actor_kode varchar, is_admin boolean, actor_level smallint)
 LANGUAGE plpgsql STABLE SECURITY DEFINER
 SET search_path = ''
 AS $$
@@ -54,7 +54,7 @@ BEGIN
         RAISE EXCEPTION 'Kode staff untuk email sesi login kosong.' USING ERRCODE = '42501';
     END IF;
     RETURN QUERY
-    SELECT s.kode, (s.level IN (3, 4))
+    SELECT s.kode, (s.level IN (3, 4)), s.level
       FROM public.staff s
      WHERE lower(s.email) = claim_email
        AND coalesce(s.level, 0) IN (1, 2, 3, 4)
@@ -105,8 +105,8 @@ BEGIN
     SELECT * INTO actor FROM public.kbm_actor();
     IF p_tanggal IS NULL OR p_jam_mulai IS NULL THEN RAISE EXCEPTION 'Tanggal dan jam mulai wajib diisi.'; END IF;
     v_today := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
-    IF p_tanggal < v_today - 2 OR p_tanggal > v_today THEN
-        RAISE EXCEPTION 'Tanggal KBM hanya boleh hari ini atau maksimal 2 hari sebelumnya. Tanggal dikembalikan ke hari ini.' USING ERRCODE='22007';
+    IF (actor.actor_level IN (2, 3) AND p_tanggal < v_today - 2) OR p_tanggal > v_today THEN
+        RAISE EXCEPTION 'Tanggal KBM melewati batas tanggal yang diizinkan untuk level akun.' USING ERRCODE='22007';
     END IF;
     IF NOT coalesce(actor.is_admin,false) THEN
         SELECT count(*) INTO v_tentor_count
@@ -161,8 +161,8 @@ BEGIN
     SELECT * INTO old_row FROM public.kbm WHERE kode=p_kode FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'KBM tidak ditemukan.'; END IF;
     v_today := (pg_catalog.clock_timestamp() AT TIME ZONE 'Asia/Jakarta')::date;
-    IF p_tanggal < v_today - 2 OR p_tanggal > v_today THEN
-        RAISE EXCEPTION 'Tanggal KBM hanya dapat diinput untuk hari ini atau maksimal 2 hari sebelumnya. Tanggal masa depan tidak diperbolehkan.' USING ERRCODE='22007';
+    IF (actor.actor_level IN (2, 3) AND p_tanggal < v_today - 2) OR p_tanggal > v_today THEN
+        RAISE EXCEPTION 'Tanggal KBM melewati batas tanggal yang diizinkan untuk level akun.' USING ERRCODE='22007';
     END IF;
     IF NOT coalesce(actor.is_admin,false) AND (
         NOT EXISTS (

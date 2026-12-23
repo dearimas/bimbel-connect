@@ -627,8 +627,8 @@ BEGIN
     IF p_tanggal IS NULL OR p_jam_mulai IS NULL THEN
         RAISE EXCEPTION 'Tanggal dan jam mulai wajib diisi.';
     END IF;
-    IF p_tanggal < v_today - 2 OR p_tanggal > v_today THEN
-        RAISE EXCEPTION 'Tanggal KBM harus hari ini atau maksimal dua hari sebelumnya.'
+    IF (v_actor.actor_level IN (2, 3) AND p_tanggal < v_today - 2) OR p_tanggal > v_today THEN
+        RAISE EXCEPTION 'Tanggal KBM melewati batas tanggal yang diizinkan untuk level akun.'
             USING ERRCODE = '22007';
     END IF;
     IF NOT EXISTS (
