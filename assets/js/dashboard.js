@@ -330,6 +330,9 @@
                         isAllowedLegacyLevel
                     );
                 });
+                menuGrid.querySelectorAll(".menu-section").forEach((section) => {
+                    section.hidden = !section.querySelector(".menu-card:not([hidden])");
+                });
 
                 menuGrid.hidden = false;
 

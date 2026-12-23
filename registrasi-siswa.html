@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#4f7cff">
+    <title>Registrasi Siswa - Bimbel Connect</title>
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <link rel="stylesheet" href="assets/css/kbm.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
+    <link rel="stylesheet" href="assets/css/app-theme.css">
+    <link rel="stylesheet" href="assets/css/registrasi-siswa.css">
+</head>
+<body class="internal-page">
+    <div class="page">
+        <header class="internal-hero">
+            <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+            <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">🎓</span><div><p class="internal-eyebrow">Pendaftaran siswa baru</p><h1>Registrasi Siswa</h1><div class="profile-detail" id="profileDetail">Memeriksa akses...</div></div></div>
+        </header>
+        <main class="content input-content">
+            <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+            <section id="successPanel" class="registration-success" hidden aria-live="polite">
+                <h2>Registrasi berhasil</h2>
+                <dl><dt>Kode siswa</dt><dd id="resultKodeSiswa"></dd><dt>Nomor pendaftaran</dt><dd id="resultNomorPendaftaran"></dd><dt>Kode tagihan</dt><dd id="resultKodeTagihan"></dd></dl>
+                <p>Tagihan biaya pendaftaran sudah dibuat. Nominalnya mengikuti konfigurasi profil dan belum dianggap lunas.</p>
+            </section>
+            <section class="input-card registration-card">
+                <h2 class="section-title">Data siswa</h2>
+                <p class="section-subtitle">Isi data utama dan informasi kontak siswa.</p>
+                <form id="registrationForm" class="registration-form" novalidate>
+                    <div id="formMessage" class="form-message" role="alert"></div>
+                    <label class="form-field">Nama siswa <span aria-hidden="true">*</span><input id="nama" name="nama" required maxlength="200" autocomplete="name"></label>
+                    <label class="form-field">Tanggal pendaftaran <span aria-hidden="true">*</span><input id="tanggalDaftar" name="tanggalDaftar" type="date" required></label>
+                    <label class="form-field">Kelas <span aria-hidden="true">*</span><select id="kelasKode" name="kelasKode" required><option value="">Memuat kelas...</option></select></label>
+                    <label class="form-field">Pilihan bimbingan <span aria-hidden="true">*</span><select id="pilihanBimbingan" name="pilihanBimbingan" required><option value="">Memuat pilihan...</option></select></label>
+                    <label class="form-field">Jenis kelamin <span aria-hidden="true">*</span><select id="jenisKelamin" name="jenisKelamin" required><option value="">Pilih jenis kelamin</option><option value="L">Laki-laki</option><option value="P">Perempuan</option></select></label>
+                    <label class="form-field">Tempat lahir<input id="tempatLahir" name="tempatLahir" maxlength="150"></label>
+                    <label class="form-field">Tanggal lahir<input id="tanggalLahir" name="tanggalLahir" type="date"></label>
+                    <label class="form-field">Sekolah<input id="sekolah" name="sekolah" maxlength="200"></label>
+                    <label class="form-field">Nama panggilan<input id="namaPanggilan" name="namaPanggilan" maxlength="100"></label>
+                    <label class="form-field">Nama orang tua<input id="namaOrangTua" name="namaOrangTua" maxlength="200"></label>
+                    <label class="form-field">Nomor HP orang tua<input id="noHpOrangTua" name="noHpOrangTua" type="tel" maxlength="30" autocomplete="tel"></label>
+                    <label class="form-field">Nomor HP siswa<input id="noHpSiswa" name="noHpSiswa" type="tel" maxlength="30"></label>
+                    <label class="form-field">Email<input id="email" name="email" type="email" maxlength="254" autocomplete="email"></label>
+                    <label class="form-field">Kota<input id="kota" name="kota" maxlength="150"></label>
+                    <label class="form-field wide-field">Alamat siswa<textarea id="alamat" name="alamat" rows="3" maxlength="2000"></textarea></label>
+                    <label class="form-field wide-field">Alamat orang tua<textarea id="alamatOrangTua" name="alamatOrangTua" rows="3" maxlength="2000"></textarea></label>
+                    <label class="form-field wide-field">Catatan<textarea id="catatan" name="catatan" rows="3" maxlength="2000"></textarea></label>
+                    <label class="form-field wide-field">Foto (opsional) <input id="foto" name="foto" type="file" accept="image/*" disabled><small>Upload foto belum tersedia karena project belum memiliki mekanisme upload foto siswa. Registrasi akan mengirim p_foto = null.</small></label>
+                    <div class="dialog-actions wide-field"><button id="submitButton" class="primary-button" type="submit" disabled>Daftarkan siswa</button></div>
+                </form>
+            </section>
+        </main>
+        <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    </div>
+    <script src="assets/js/registrasi-siswa.js"></script>
+</body>
+</html>
