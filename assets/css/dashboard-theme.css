@@ -29,8 +29,10 @@ body.dashboard-page{
 .dashboard-page .menu-card{min-height:132px;padding:16px;border:1px solid #eae7f5;border-radius:18px;background:#fff;box-shadow:0 5px 18px rgba(68,54,112,.055);color:#34324a}
 .dashboard-page .menu-card:hover{transform:translateY(-2px);box-shadow:0 9px 22px rgba(68,54,112,.09)}
 .dashboard-page .menu-icon{width:44px;height:44px;margin-bottom:12px;border-radius:14px;font-size:22px}
+.dashboard-page .menu-icon svg{display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dashboard-page .menu-card h3{font-size:15px;color:#34324a}
 .dashboard-page .menu-card p{color:#77758d;font-size:12px}
+.dashboard-page .menu-card p{padding-right:18px}
 .dashboard-page .payment .menu-icon{background:#e9e4fb}.dashboard-page .payment{border-top:3px solid #a78bfa}
 .dashboard-page .payment-report .menu-icon{background:#e8f1ff}.dashboard-page .payment-report{border-top:3px solid #93c5fd}
 .dashboard-page .expense .menu-icon{background:#fff0e9}.dashboard-page .expense{border-top:3px solid #fdba9a}
@@ -50,7 +52,7 @@ body.dashboard-page{
  .dashboard-page .menu-card p{font-size:11px}
  .dashboard-page .info-card{padding:14px}
 }
-@media(max-width:360px){.dashboard-page .menu-grid{grid-template-columns:1fr}.dashboard-page .menu-card{min-height:104px}}
+@media(max-width:360px){.dashboard-page .menu-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.dashboard-page .menu-card{min-height:104px;padding:10px;border-radius:14px}.dashboard-page .menu-card h3{font-size:13px}.dashboard-page .menu-card p{font-size:10px}}
 
 .dashboard-page{
  --bg-page:#f5f7fb;--color-primary:#0b4777;--text-primary:#26364b;--text-secondary:#77859a;
