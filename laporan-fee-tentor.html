@@ -1,289 +1,53 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
-
 <head>
-    <meta charset="UTF-8"><meta name="referrer" content="strict-origin-when-cross-origin"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Bimbingan Belajar Connect - Laporan Fee Tentor</title>
-
-    <link rel="icon" type="image/x-icon" href="icon.ico">
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
-    <link rel="stylesheet" href="assets/css/laporan-fee-tentor.css">
-    <link rel="stylesheet" href="assets/css/internal-mobile.css">
-    <link rel="stylesheet" href="assets/css/app-theme.css">
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Laporan Fee Tentor - Bimbel Connect</title>
+  <link rel="icon" href="icon.ico" />
+  <link rel="stylesheet" href="assets/css/dashboard.css" />
+  <link rel="stylesheet" href="assets/css/kbm.css" />
+  <link rel="stylesheet" href="assets/css/internal-mobile.css" />
+  <link rel="stylesheet" href="assets/css/laporan-fee-tentor.css" />
+  <link rel="stylesheet" href="assets/css/app-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-
 <body class="internal-page">
-
-    <!-- HEADER -->
-    <header class="top-section">
-
-        <div class="top-content">
-
-            <div class="brand-row">
-
-                <div class="brand">
-                    <img src="icon.ico" alt="Bimbel Connect">
-                    <span>Bimbingan Belajar Connect</span>
-                </div>
-
-                <a href="dashboard.html" class="back-button">← Kembali ke Dashboard</a>
-
-            </div>
-
-            <div class="page-heading">
-
-                <div class="heading-icon">
-                    👨‍🏫
-                </div>
-
-                <div>
-                    <h1>Laporan Fee Tentor</h1>
-
-                    <p>
-                        Laporan fee dan jam mengajar tentor berdasarkan periode tertentu.
-                    </p>
-                </div>
-
-            </div>
-
+  <div class="page fee-report-page">
+    <header class="internal-hero">
+      <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+      <div class="internal-title-row">
+        <span class="internal-title-icon" aria-hidden="true">Rp</span>
+        <div>
+          <p class="internal-eyebrow">Rekap transaksi fee</p>
+          <h1>Laporan Fee Tentor</h1>
+          <div id="profileDetail" class="profile-detail">Memeriksa sesi...</div>
         </div>
-
+      </div>
     </header>
-
-
-    <main class="content">
-
-        <!-- FILTER -->
-        <section class="card filter-card">
-
-            <h2 class="card-title">
-                Filter Periode
-            </h2>
-
-            <form id="filterForm">
-
-                <div class="filter-grid">
-
-                    <div class="field">
-
-                        <label for="tanggalAwal">
-                            Tanggal Awal
-                        </label>
-
-                        <input
-                            type="date"
-                            id="tanggalAwal"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="field">
-
-                        <label for="tanggalAkhir">
-                            Tanggal Akhir
-                        </label>
-
-                        <input
-                            type="date"
-                            id="tanggalAkhir"
-                            required
-                        >
-
-                    </div>
-
-                </div>
-
-
-                <div class="filter-actions">
-
-                    <button
-                        type="submit"
-                        class="primary-btn"
-                    >
-                        Tampilkan Laporan
-                    </button>
-
-                    <button
-                        type="button"
-                        id="resetFilter"
-                        class="secondary-btn"
-                    >
-                        Reset
-                    </button>
-
-                </div>
-
-            </form>
-
+    <main class="content fee-report-content">
+      <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+      <div id="loadingState" class="list-state" role="status">Memeriksa sesi dan akses...</div>
+      <section id="reportSection" hidden>
+        <section class="input-card fee-filter-card">
+          <div><h2 class="section-title">Periode laporan</h2><p class="section-subtitle">Laporan dibatasi pada Desember 2026.</p></div>
+          <div class="fee-period-row"><strong>1–31 Desember 2026</strong><button id="exportPdf" class="primary-button" type="button" disabled>Export PDF</button></div>
         </section>
-
-
-        <!-- REPORT -->
-        <section class="report-card">
-
-            <div class="report-topbar">
-
-                <div>
-
-                    <h2 class="card-title">
-                        Hasil Laporan
-                    </h2>
-
-                    <p
-                        id="periodeLabel"
-                        class="periode-label"
-                    >
-                        Pilih tanggal untuk menampilkan laporan.
-                    </p>
-
-                </div>
-
-
-                <div class="report-summary">
-
-                    <div class="summary-box">
-
-                        <span id="totalFeeLabel">
-                            Total Fee
-                        </span>
-
-                        <strong id="totalFee">
-                            Rp 0
-                        </strong>
-
-                    </div>
-
-
-                    <div class="update-box">
-
-                        <span>
-                            Data KBM terakhir diperbarui
-                        </span>
-
-                        <strong id="lastUpdate">
-                            -
-                        </strong>
-
-                    </div>
-
-                    <div id="tentorFeeSummary" class="tentor-fee-summary" hidden>
-                        <div class="summary-box"><span>Total Fee KBM</span><strong id="totalKbmFee">Rp 0</strong></div>
-                        <div class="summary-box bonus-summary"><span>Total Bonus</span><strong id="totalBonusFee">Rp 0</strong></div>
-                    </div>
-
-                </div>
-
-            </div>
-
-
-            <!-- CARD TENTOR -->
-            <div
-                id="reportContainer"
-                class="report-container"
-            ></div>
-
+        <section class="fee-data-note" aria-live="polite">
+          <strong>Catatan sumber data</strong>
+          <p id="sourceNote">Transaksi manual diambil dari catatan transaksi tentor. Fee KBM tidak disertakan karena nominal historis yang terverifikasi belum tersedia; laporan estimasi memakai tarif saat ini. Grand total di bawah hanya menjumlahkan transaksi yang tersedia pada laporan ini.</p>
         </section>
-
+        <section class="input-card fee-report-card">
+          <div class="fee-report-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="resultSummary" class="section-subtitle">Memuat transaksi...</p></div><div class="fee-grand-total"><span>Grand total data tersedia</span><strong id="grandTotal">Rp 0</strong></div></div>
+          <div id="resultState" class="list-state">Memuat transaksi...</div>
+          <div id="tentorReports" class="tentor-reports"></div>
+        </section>
+      </section>
     </main>
-
-
-    <!-- MODAL DETAIL -->
-    <div
-        id="detailModal"
-        class="modal"
-    >
-
-        <div class="modal-content">
-
-            <div class="modal-header">
-
-                <div>
-
-                    <h2 id="modalTitle">
-                        Detail Fee Tentor
-                    </h2>
-
-                    <p id="modalSubtitle">
-                        -
-                    </p>
-
-                </div>
-
-                <button
-                    type="button"
-                    class="modal-close"
-                    id="closeModal"
-                >
-                    &times;
-                </button>
-
-            </div>
-
-
-            <div class="modal-body">
-
-                <div class="detail-table-wrap">
-
-                    <table>
-
-                        <thead>
-
-                            <tr>
-
-                                <th>No</th>
-                                <th>Tanggal</th>
-                                <th>Jenis Bimbingan</th>
-                                <th>Kode</th>
-                                <th>Siswa</th>
-                                <th>Keterangan</th>
-                                <th>Fee</th>
-                                <th>Tipe</th>
-
-                            </tr>
-
-                        </thead>
-
-                        <tbody id="detailTableBody">
-
-                        </tbody>
-
-                    </table>
-
-                </div>
-
-
-                <div class="modal-footer">
-
-                    <div class="detail-total">
-
-                        <span>
-                            TOTAL
-                        </span>
-
-                        <strong id="detailTotal">
-                            Rp 0
-                        </strong>
-
-                    </div>
-
-                </div>
-
-            </div>
-
-        </div>
-
-    </div>
-
-
-    <script src="assets/js/laporan-fee-tentor.js"></script>
-
-<footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    <footer class="app-footer"><img src="icon.ico" alt="" /><span>Bimbingan Belajar Connect</span></footer>
+  </div>
+  <script src="assets/js/laporan-fee-tentor.js"></script>
 </body>
-
 </html>

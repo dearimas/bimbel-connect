@@ -1,1297 +1,151 @@
-const SUPABASE_URL =
-    "https://ipnoshuvofomxwssamma.supabase.co";
+"use strict";
 
-const SUPABASE_KEY =
-    "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
+const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
+const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const REPORT_START = "2026-12-01";
+const REPORT_END = "2026-12-31";
+const CATEGORIES = new Map([[2, "Transport"], [4, "Bonus"], [6, "Reimbursement"], [7, "Honorarium"]]);
+const CATEGORY_ORDER = ["KBM", "Transport", "Bonus", "Reimbursement", "Honorarium"];
+const money = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
+const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "long", year: "numeric", timeZone: "Asia/Jakarta" });
+const state = { rows: [], tentors: [] };
 
-const supabaseClient =
-    window.supabase.createClient(
-        SUPABASE_URL,
-        SUPABASE_KEY
-    );
-
-
-// =========================================================
-// ELEMENT
-// =========================================================
-
-const filterForm =
-    document.getElementById("filterForm");
-
-const tanggalAwalInput =
-    document.getElementById("tanggalAwal");
-
-const tanggalAkhirInput =
-    document.getElementById("tanggalAkhir");
-
-const resetFilterButton =
-    document.getElementById("resetFilter");
-
-const reportContainer =
-    document.getElementById("reportContainer");
-
-const periodeLabel =
-    document.getElementById("periodeLabel");
-
-const totalFeeElement =
-    document.getElementById("totalFee");
-
-const lastUpdateElement =
-    document.getElementById("lastUpdate");
-
-
-// Modal
-
-const detailModal =
-    document.getElementById("detailModal");
-
-const closeModalButton =
-    document.getElementById("closeModal");
-
-const modalTitle =
-    document.getElementById("modalTitle");
-
-const modalSubtitle =
-    document.getElementById("modalSubtitle");
-
-const detailTableBody =
-    document.getElementById("detailTableBody");
-
-const detailTotal =
-    document.getElementById("detailTotal");
-
-const tentorFeeSummary =
-    document.getElementById("tentorFeeSummary");
-const totalKbmFeeElement =
-    document.getElementById("totalKbmFee");
-const totalBonusFeeElement =
-    document.getElementById("totalBonusFee");
-const totalFeeLabel =
-    document.getElementById("totalFeeLabel");
-let currentReportMode = "admin";
-let currentStaffLevel = null;
-
-
-// =========================================================
-// FORMAT RUPIAH
-// =========================================================
-
-function formatRupiah(value) {
-
-    const nominal =
-        Number(value) || 0;
-
-    return new Intl.NumberFormat(
-        "id-ID",
-        {
-            style: "currency",
-            currency: "IDR",
-            maximumFractionDigits: 0
-        }
-    ).format(nominal);
+function esc(value) {
+    return String(value ?? "-").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
 }
-
-
-// =========================================================
-// FORMAT DATE
-// =========================================================
 
 function formatDate(value) {
-
-    if (!value) {
-        return "-";
-    }
-
-    const date =
-        new Date(`${value}T00:00:00`);
-
-    if (Number.isNaN(date.getTime())) {
-        return value;
-    }
-
-    return new Intl.DateTimeFormat(
-        "id-ID",
-        {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric"
-        }
-    ).format(date);
+    if (!value) return "-";
+    const date = new Date(`${String(value).slice(0, 10)}T00:00:00+07:00`);
+    return Number.isNaN(date.getTime()) ? String(value) : dateFormat.format(date);
 }
 
-
-// =========================================================
-// FORMAT DATETIME
-// =========================================================
-
-function formatDateTime(value) {
-
-    if (!value) {
-        return "-";
-    }
-
-    const date =
-        new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return value;
-    }
-
-    return new Intl.DateTimeFormat(
-        "id-ID",
-        {
-            day: "2-digit",
-            month: "2-digit",
-            year: "numeric",
-
-            hour: "2-digit",
-            minute: "2-digit"
-        }
-    ).format(date);
+function categoryFor(row) {
+    const type = row.jenis ?? row.jenis_transaksi ?? row.jenis_kode ?? row.p_jenis;
+    return CATEGORIES.get(Number(type)) || `Kategori lain (Jenis ${type ?? "tidak diketahui"})`;
 }
 
+function categoryRank(category) {
+    const index = CATEGORY_ORDER.indexOf(category);
+    return index < 0 ? CATEGORY_ORDER.length : index;
+}
 
-// =========================================================
-// DEFAULT DATE
-// =========================================================
+function normalizeRows(rows) {
+    return rows.filter((row) => row && row.batal !== true).map((row) => {
+        const type = row.jenis ?? row.jenis_transaksi ?? row.jenis_kode ?? row.p_jenis;
+        const category = categoryFor(row);
+        const nominal = Number(row.nominal);
+        if (!row.tanggal || !Number.isFinite(nominal)) return null;
+        return {
+            tentor_kode: String(row.tentor_kode ?? ""),
+            tentor: state.tentors.find((teacher) => String(teacher.kode) === String(row.tentor_kode))?.nama || String(row.tentor_kode || "Tentor tanpa nama"),
+            tanggal: String(row.tanggal).slice(0, 10),
+            category,
+            kode: row.kode ?? row.kode_transaksi ?? row.referensi ?? "-",
+            keterangan: row.catatan ?? row.keterangan ?? "-",
+            nominal,
+            nominal_fee: category === "Transport" ? 0 : nominal,
+            nominal_transport: category === "Transport" ? nominal : 0,
+            total: nominal
+        };
+    }).filter((row) => row && row.tanggal >= REPORT_START && row.tanggal <= REPORT_END);
+}
 
-function setDefaultRange() {
-
-    const now =
-        new Date();
-
-    const firstDay =
-        new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            1
-        );
-
-    const lastDay =
-        new Date(
-            now.getFullYear(),
-            now.getMonth() + 1,
-            0
-        );
-
-
-    function formatInputDate(date) {
-
-        const year =
-            date.getFullYear();
-
-        const month =
-            String(
-                date.getMonth() + 1
-            ).padStart(2, "0");
-
-        const day =
-            String(
-                date.getDate()
-            ).padStart(2, "0");
-
-        return `${year}-${month}-${day}`;
+function groupRows(rows) {
+    const teachers = new Map();
+    for (const row of rows) {
+        if (!teachers.has(row.tentor_kode)) teachers.set(row.tentor_kode, { kode: row.tentor_kode, nama: row.tentor, categories: new Map(), total: 0 });
+        const teacher = teachers.get(row.tentor_kode);
+        if (!teacher.categories.has(row.category)) teacher.categories.set(row.category, []);
+        teacher.categories.get(row.category).push(row);
+        teacher.total += row.total;
     }
-
-
-    tanggalAwalInput.value =
-        formatInputDate(firstDay);
-
-    tanggalAkhirInput.value =
-        formatInputDate(lastDay);
-}
-
-
-// =========================================================
-// EMPTY
-// =========================================================
-
-function renderEmptyState() {
-
-    reportContainer.innerHTML = `
-        <div class="empty-state">
-            Belum ada data laporan untuk ditampilkan.
-        </div>
-    `;
-
-    totalFeeElement.textContent =
-        formatRupiah(0);
-
-    lastUpdateElement.textContent =
-        "-";
-}
-
-
-// =========================================================
-// ESCAPE HTML
-// =========================================================
-
-function escapeHtml(value) {
-
-    if (value === null || value === undefined) {
-        return "";
-    }
-
-    return String(value)
-        .replaceAll("&", "&amp;")
-        .replaceAll("<", "&lt;")
-        .replaceAll(">", "&gt;")
-        .replaceAll('"', "&quot;")
-        .replaceAll("'", "&#039;");
-}
-
-
-// =========================================================
-// GET INITIAL
-// =========================================================
-
-function getInitialName(name) {
-
-    if (!name) {
-        return "👨‍🏫";
-    }
-
-    return name
-        .trim()
-        .charAt(0)
-        .toUpperCase();
-}
-
-
-// =========================================================
-// FETCH LAPORAN UTAMA
-// =========================================================
-
-async function fetchReportData(
-    startDate,
-    endDate
-) {
-
-    console.log(
-        "Calling laporan_fee_tentor:",
-        startDate,
-        endDate
-    );
-
-
-    const {
-        data,
-        error
-    } = await supabaseClient.rpc(
-        "laporan_fee_tentor",
-        {
-            p_awal: startDate,
-            p_akhir: endDate
-        }
-    );
-
-
-    if (error) {
-        throw error;
-    }
-
-
-    console.log(
-        "Response laporan fee:",
-        data
-    );
-
-
-    return Array.isArray(data)
-        ? data
-        : [];
-}
-
-async function fetchTentorReport(startDate, endDate) {
-    const { data, error } = await supabaseClient.rpc(
-        "laporan_fee_tentor_saya",
-        {
-            p_tanggal_awal: startDate,
-            p_tanggal_akhir: endDate
-        }
-    );
-    if (error) throw error;
-    return data;
-}
-
-function renderTentorReport(data, startDate, endDate) {
-    if (!data || !Array.isArray(data.detail_kbm) || !Array.isArray(data.detail_bonus) ||
-        data.total_fee_kbm === undefined || data.total_bonus === undefined ||
-        data.total_estimasi_fee === undefined) {
-        throw new Error("Format jawaban RPC laporan fee tentor tidak sesuai.");
-    }
-    const rows = [...data.detail_kbm, ...data.detail_bonus].sort((a, b) =>
-        String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.kode).localeCompare(String(b.kode))
-    );
-    currentReportMode = "tentor";
-    tentorFeeSummary.hidden = false;
-    totalFeeLabel.textContent = "Total Estimasi Fee";
-    totalFeeElement.textContent = formatRupiah(data.total_estimasi_fee);
-    totalKbmFeeElement.textContent = formatRupiah(data.total_fee_kbm);
-    totalBonusFeeElement.textContent = formatRupiah(data.total_bonus);
-    lastUpdateElement.textContent = formatDateTime(data.last_update);
-    updatePeriodeLabel(startDate, endDate);
-
-    if (!rows.length) {
-        reportContainer.innerHTML = '<div class="empty-state">Belum ada KBM atau bonus pada periode ini.</div>';
-        return;
-    }
-    reportContainer.innerHTML = `<div class="fee-own-detail"><table><thead><tr><th>No</th><th>Tanggal</th><th>Jenis</th><th>Kode</th><th>Kelompok / siswa</th><th>Keterangan</th><th>Materi</th><th>Fee</th><th>Tipe</th></tr></thead><tbody>${rows.map((row, index) => {
-        const bonus = row.tipe === "bonus";
-        const rowClass = bonus ? "bonus-row" : row.jam_kosong ? "empty-row" : "";
-        return `<tr class="${rowClass}"><td>${index + 1}</td><td>${formatDate(row.tanggal)}</td><td>${escapeHtml(row.jenis_bimbingan || "-")}</td><td>${escapeHtml(row.kode || "-")}</td><td>${escapeHtml(row.siswa || "-")}</td><td>${escapeHtml(row.keterangan || "-")}</td><td>${escapeHtml(row.materi || "-")}</td><td>${formatRupiah(row.fee)}</td><td><span class="type-badge ${bonus ? "bonus" : ""}">${bonus ? "Bonus" : row.jam_kosong ? "Jam kosong" : "KBM"}</span></td></tr>`;
-    }).join("")}</tbody></table></div>`;
-}
-
-
-// =========================================================
-// GROUP BY TENTOR
-// =========================================================
-
-function groupByTentor(rows) {
-
-    const grouped = {};
-
-
-    rows.forEach(row => {
-
-        const kode =
-            row.tentor_kode;
-
-
-        if (!grouped[kode]) {
-
-            grouped[kode] = {
-
-                tentor_kode:
-                    row.tentor_kode,
-
-                tentor:
-                    row.tentor,
-
-                total_kbm: 0,
-
-                total_jam_kosong: 0,
-
-                total_mengajar: 0,
-
-                total_fee: 0,
-
-                last_update:
-                    row.last_update,
-
-                details: []
-
-            };
-
-        }
-
-
-        const item =
-            grouped[kode];
-
-
-        item.total_kbm +=
-            Number(row.total_kbm || 0);
-
-        item.total_jam_kosong +=
-            Number(
-                row.total_jam_kosong || 0
-            );
-
-        item.total_mengajar +=
-            Number(
-                row.total_mengajar || 0
-            );
-
-
-        /*
-         * PENTING:
-         *
-         * Yang dijumlahkan adalah FEE
-         * per jenis bimbingan.
-         *
-         * Bukan total_fee_tentor.
-         */
-
-        item.total_fee +=
-            Number(row.fee || 0);
-
-
-        item.details.push({
-
-            jenis_bimbingan:
-                row.jenis_bimbingan,
-
-            total_kbm:
-                Number(row.total_kbm || 0),
-
-            total_jam_kosong:
-                Number(
-                    row.total_jam_kosong || 0
-                ),
-
-            total_mengajar:
-                Number(
-                    row.total_mengajar || 0
-                ),
-
-            fee:
-                Number(row.fee || 0),
-
-            tingkat:
-                row.tingkat
-
-        });
-
-
-        /*
-         * Ambil last_update terbesar
-         * dari semua baris tentor.
-         */
-
-        if (
-            row.last_update &&
-            (
-                !item.last_update ||
-                new Date(row.last_update) >
-                new Date(item.last_update)
-            )
-        ) {
-
-            item.last_update =
-                row.last_update;
-
-        }
-
-    });
-
-
-    return Object.values(grouped);
-}
-
-
-// =========================================================
-// RENDER LAPORAN
-// =========================================================
-
-function renderRows(rows) {
-
-    currentReportMode = "admin";
-    tentorFeeSummary.hidden = true;
-    totalFeeLabel.textContent = "Total Fee";
-
-    if (!rows.length) {
-
-        renderEmptyState();
-
-        return;
-    }
-
-
-    const tentorList =
-        groupByTentor(rows);
-
-
-    /*
-     * Total keseluruhan laporan.
-     *
-     * Menggunakan total_fee masing-masing tentor.
-     */
-
-    const totalLaporan =
-        tentorList.reduce(
-            (sum, tentor) =>
-                sum +
-                Number(
-                    tentor.total_fee || 0
-                ),
-            0
-        );
-
-
-    totalFeeElement.textContent =
-        formatRupiah(totalLaporan);
-
-
-    /*
-     * Ambil last update terbesar
-     * dari seluruh laporan.
-     */
-
-    let globalLastUpdate = null;
-
-
-    tentorList.forEach(tentor => {
-
-        if (!tentor.last_update) {
-            return;
-        }
-
-
-        if (
-            !globalLastUpdate ||
-            new Date(tentor.last_update) >
-            new Date(globalLastUpdate)
-        ) {
-
-            globalLastUpdate =
-                tentor.last_update;
-
-        }
-
-    });
-
-
-    lastUpdateElement.textContent =
-        globalLastUpdate
-            ? formatDateTime(globalLastUpdate)
-            : "-";
-
-
-    /*
-     * Render card tentor.
-     */
-
-    reportContainer.innerHTML =
-        tentorList.map(
-            tentor => {
-
-                const detailRows =
-                    tentor.details;
-
-
-                return `
-                    <div
-                        class="tentor-card"
-                    >
-
-                        <!-- HEADER TENTOR -->
-                        <div class="tentor-header">
-
-                            <div class="tentor-info">
-
-                                <div class="tentor-avatar">
-                                    ${escapeHtml(
-                                        getInitialName(
-                                            tentor.tentor
-                                        )
-                                    )}
-                                </div>
-
-                                <div>
-
-                                    <h3 class="tentor-name">
-                                        ${escapeHtml(
-                                            tentor.tentor
-                                        )}
-                                    </h3>
-
-                                    <div class="tentor-code">
-                                        Kode Tentor:
-                                        ${escapeHtml(
-                                            tentor.tentor_kode
-                                        )}
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-
-                            <div class="tentor-header-actions">
-
-                                <button
-                                    type="button"
-                                    class="detail-btn"
-                                    data-tentor-kode="${escapeHtml(
-                                        tentor.tentor_kode
-                                    )}"
-                                    data-tentor-nama="${escapeHtml(
-                                        tentor.tentor
-                                    )}"
-                                >
-                                    Detail
-                                </button>
-
-                            </div>
-
-                        </div>
-
-
-                        <!-- STATISTIK -->
-                        <div class="tentor-stats">
-
-                            <div class="stat-box">
-
-                                <span class="stat-label">
-                                    Total KBM
-                                </span>
-
-                                <span class="stat-value">
-                                    ${tentor.total_kbm}
-                                </span>
-
-                            </div>
-
-
-                            <div class="stat-box">
-
-                                <span class="stat-label">
-                                    Jam Efektif
-                                </span>
-
-                                <span class="stat-value">
-                                    ${tentor.total_mengajar}
-                                </span>
-
-                            </div>
-
-
-                            <div class="stat-box">
-
-                                <span class="stat-label">
-                                    Jam Kosong
-                                </span>
-
-                                <span class="stat-value">
-                                    ${tentor.total_jam_kosong}
-                                </span>
-
-                            </div>
-
-
-                            <div class="stat-box">
-
-                                <span class="stat-label">
-                                    Perolehan
-                                </span>
-
-                                <span class="stat-value fee">
-                                    ${formatRupiah(
-                                        tentor.total_fee
-                                    )}
-                                </span>
-
-                            </div>
-
-                        </div>
-
-
-                        <!-- DETAIL BIMBINGAN -->
-                        <div class="bimbingan-section">
-
-                            <div class="bimbingan-title-row">
-
-                                <h4 class="bimbingan-title">
-                                    Detail Bimbingan
-                                </h4>
-
-                                <span class="jumlah-jenis">
-                                    ${detailRows.length}
-                                    jenis
-                                </span>
-
-                            </div>
-
-
-                            <div class="bimbingan-table">
-
-                                <div class="bimbingan-row header">
-
-                                    <div>
-                                        Jenis Bimbingan
-                                    </div>
-
-                                    <div>
-                                        KBM
-                                    </div>
-
-                                    <div>
-                                        Kosong
-                                    </div>
-
-                                    <div>
-                                        Efektif
-                                    </div>
-
-                                    <div>
-                                        Fee
-                                    </div>
-
-                                </div>
-
-
-                                ${detailRows
-                                    .map(
-                                        detail => `
-                                            <div class="bimbingan-row">
-
-                                                <div>
-
-                                                    <div class="bimbingan-name">
-                                                        ${escapeHtml(
-                                                            detail.jenis_bimbingan
-                                                        )}
-                                                    </div>
-
-                                                    <span class="bimbingan-level">
-                                                        ${escapeHtml(
-                                                            detail.tingkat || ""
-                                                        )}
-                                                    </span>
-
-                                                </div>
-
-
-                                                <div class="bimbingan-number">
-                                                    ${detail.total_kbm}
-                                                </div>
-
-
-                                                <div class="bimbingan-number">
-                                                    ${detail.total_jam_kosong}
-                                                </div>
-
-
-                                                <div class="bimbingan-number">
-                                                    ${detail.total_mengajar}
-                                                </div>
-
-
-                                                <div class="bimbingan-fee">
-                                                    ${formatRupiah(
-                                                        detail.fee
-                                                    )}
-                                                </div>
-
-                                            </div>
-                                        `
-                                    )
-                                    .join("")}
-
-                            </div>
-
-                        </div>
-
-                    </div>
-                `;
-            }
-        ).join("");
-
-
-    /*
-     * Pasang event tombol Detail
-     */
-
-    document
-        .querySelectorAll(".detail-btn")
-        .forEach(button => {
-
-            button.addEventListener(
-                "click",
-                () => {
-
-                    const tentorKode =
-                        button.dataset.tentorKode;
-
-                    const tentorNama =
-                        button.dataset.tentorNama;
-
-                    openDetail(
-                        tentorKode,
-                        tentorNama
-                    );
-
-                }
-            );
-
+    return [...teachers.values()].sort((a, b) => a.nama.localeCompare(b.nama, "id"))
+        .map((teacher) => {
+            for (const group of teacher.categories.values()) group.sort((a, b) => a.tanggal.localeCompare(b.tanggal) || String(a.kode).localeCompare(String(b.kode)));
+            return teacher;
         });
 }
 
-
-// =========================================================
-// FETCH DETAIL TENTOR
-// =========================================================
-
-async function fetchDetailData(
-    tentorKode,
-    startDate,
-    endDate
-) {
-
-    console.log(
-        "Calling laporan_fee_tentor_detail:",
-        tentorKode,
-        startDate,
-        endDate
-    );
-
-
-    /*
-     * Nama parameter mengikuti
-     * function Supabase yang kita buat:
-     *
-     * p_tanggal_awal
-     * p_tanggal_akhir
-     * p_tentor_kode
-     */
-
-    const {
-        data,
-        error
-    } = await supabaseClient.rpc(
-        "laporan_fee_tentor_detail",
-        {
-            p_tanggal_awal:
-                startDate,
-
-            p_tanggal_akhir:
-                endDate,
-
-            p_tentor_kode:
-                tentorKode
-        }
-    );
-
-
-    if (error) {
-        throw error;
-    }
-
-
-    console.log(
-        "Response detail:",
-        data
-    );
-
-
-    return Array.isArray(data)
-        ? data
-        : [];
+function transactionTable(rows) {
+    const subtotal = rows.reduce((sum, row) => sum + row.total, 0);
+    return `<div class="fee-category-block"><h4>${esc(rows[0].category)}</h4><div class="fee-table-wrap"><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Kode referensi/sumber</th><th>Keterangan</th><th>Nominal fee</th><th>Nominal transport</th><th>Total transaksi</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(formatDate(row.tanggal))}</td><td>${esc(row.category)}</td><td>${esc(row.kode)}</td><td>${esc(row.keterangan)}</td><td class="currency">${money.format(row.nominal_fee)}</td><td class="currency">${money.format(row.nominal_transport)}</td><td class="currency">${money.format(row.total)}</td></tr>`).join("")}<tr class="subtotal-row"><th colspan="6">Subtotal ${esc(rows[0].category)}</th><th class="currency">${money.format(subtotal)}</th></tr></tbody></table></div></div>`;
 }
 
-
-// =========================================================
-// OPEN DETAIL
-// =========================================================
-
-async function openDetail(
-    tentorKode,
-    tentorNama
-) {
-
-    const startDate =
-        tanggalAwalInput.value;
-
-    const endDate =
-        tanggalAkhirInput.value;
-
-
-    modalTitle.textContent =
-        `Detail Fee - ${tentorNama}`;
-
-
-    modalSubtitle.textContent =
-        `Kode Tentor: ${tentorKode} • ${formatDate(startDate)} s/d ${formatDate(endDate)}`;
-
-
-    detailTableBody.innerHTML = `
-        <tr>
-            <td
-                colspan="8"
-                style="
-                    text-align:center;
-                    padding:30px;
-                    color:var(--muted);
-                "
-            >
-                Memuat detail...
-            </td>
-        </tr>
-    `;
-
-
-    detailTotal.textContent =
-        formatRupiah(0);
-
-
-    detailModal.classList.add("show");
-
-
-    try {
-
-        const rows =
-            await fetchDetailData(
-                tentorKode,
-                startDate,
-                endDate
-            );
-
-
-        renderDetailRows(rows);
-
-    } catch (error) {
-
-        console.error(
-            "Gagal memuat detail:",
-            error
-        );
-
-
-        detailTableBody.innerHTML = `
-            <tr>
-                <td
-                    colspan="8"
-                    style="
-                        text-align:center;
-                        padding:30px;
-                        color:var(--danger);
-                    "
-                >
-                    Gagal memuat detail:
-                    ${escapeHtml(
-                        error?.message ||
-                        "Terjadi kesalahan."
-                    )}
-                </td>
-            </tr>
-        `;
-
-        detailTotal.textContent =
-            formatRupiah(0);
-    }
+function render() {
+    const teachers = groupRows(state.rows);
+    const grand = state.rows.reduce((sum, row) => sum + row.total, 0);
+    $("grandTotal").textContent = money.format(grand);
+    $("resultSummary").textContent = `${teachers.length} tentor · ${state.rows.length} transaksi · Periode Desember 2026`;
+    $("exportPdf").disabled = teachers.length === 0;
+    $("resultState").hidden = teachers.length > 0;
+    $("resultState").textContent = teachers.length ? "" : "Belum ada transaksi manual yang tercatat pada Desember 2026.";
+    $("tentorReports").innerHTML = teachers.map((teacher) => {
+        const categories = [...teacher.categories.entries()].sort(([a], [b]) => categoryRank(a) - categoryRank(b) || a.localeCompare(b, "id"));
+        return `<article class="tentor-report"><header class="tentor-report-header"><div><p class="fee-eyebrow">Laporan tentor</p><h3>${esc(teacher.nama)}</h3><span>${esc(teacher.kode)}</span></div><div class="tentor-total"><span>Total fee tentor</span><strong>${money.format(teacher.total)}</strong></div></header>${categories.map(([, rows]) => transactionTable(rows)).join("")}</article>`;
+    }).join("");
 }
 
+function buildPrintDocument() {
+    const clone = $("tentorReports").cloneNode(true);
+    const grand = $("grandTotal").textContent;
+    return `<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Laporan Fee Tentor — Desember 2026</title><style>
+      @page{size:A4 landscape;margin:12mm}*{box-sizing:border-box}body{font:10px Arial,sans-serif;color:#29252a;margin:0}h1{font-size:21px;margin:0 0 5px}h2{font-size:13px;margin:0}.period{color:#665e66;margin:0 0 18px}.print-grand{display:flex;justify-content:space-between;border-top:2px solid #555;padding-top:9px;margin-top:20px;font-size:14px;font-weight:bold}.tentor-report{border:1px solid #cfc8cc;border-radius:7px;padding:12px;margin:0 0 14px;break-inside:auto;page-break-inside:auto}.tentor-report-header{display:flex;justify-content:space-between;align-items:start;border-bottom:1px solid #ddd;padding-bottom:8px;margin-bottom:10px;break-after:avoid}.tentor-report-header h3{font-size:15px;margin:2px 0}.tentor-report-header span,.fee-eyebrow{color:#655d65;font-size:9px;margin:0}.tentor-total{text-align:right}.tentor-total span{display:block;font-size:9px;color:#655d65}.tentor-total strong{font-size:13px}.fee-category-block{margin:9px 0 13px;break-inside:auto}.fee-category-block h4{font-size:11px;margin:0 0 5px;break-after:avoid}.fee-table-wrap{width:100%}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #d8d2d6;padding:5px;vertical-align:top;text-align:left;overflow-wrap:anywhere}thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}th{background:#f2eff1;font-size:8px}td{font-size:8px}.currency{text-align:right;white-space:nowrap}.subtotal-row th{background:#eee9ec}.subtotal-row{break-before:avoid;page-break-before:avoid}.print-grand{break-inside:avoid}
+      </style></head><body><h1>Laporan Fee Tentor</h1><p class="period">Periode laporan: 1–31 Desember 2026 · Grand total mencakup data transaksi yang tersedia pada laporan.</p>${clone.innerHTML}<div class="print-grand"><span>Grand total data tersedia</span><strong>${esc(grand)}</strong></div><script>window.addEventListener('load',()=>window.print());</script></body></html>`;
+}
 
-// =========================================================
-// RENDER DETAIL
-// =========================================================
-
-function renderDetailRows(rows) {
-
-    if (!rows.length) {
-
-        detailTableBody.innerHTML = `
-            <tr>
-                <td
-                    colspan="8"
-                    style="
-                        text-align:center;
-                        padding:30px;
-                        color:var(--muted);
-                    "
-                >
-                    Tidak ada detail fee pada periode ini.
-                </td>
-            </tr>
-        `;
-
-        detailTotal.textContent =
-            formatRupiah(0);
-
+function exportPdf() {
+    if (!state.rows.length) return;
+    const printWindow = window.open("", "_blank");
+    if (!printWindow) {
+        $("pageMessage").textContent = "Jendela ekspor diblokir browser. Izinkan pop-up untuk halaman ini lalu coba lagi.";
         return;
     }
-
-
-    let total =
-        0;
-
-
-    detailTableBody.innerHTML =
-        rows
-            .map(
-                (row, index) => {
-
-                    const fee =
-                        Number(
-                            row.fee || 0
-                        );
-
-
-                    total += fee;
-
-
-                    return `
-                        <tr>
-
-                            <td>
-                                ${index + 1}
-                            </td>
-
-                            <td>
-                                ${formatDate(
-                                    row.tanggal
-                                )}
-                            </td>
-
-                            <td>
-                                ${escapeHtml(
-                                    row.jenis_bimbingan ||
-                                    "-"
-                                )}
-                            </td>
-
-                            <td>
-                                ${escapeHtml(
-                                    row.kode ||
-                                    "-"
-                                )}
-                            </td>
-
-                            <td>
-                                ${escapeHtml(
-                                    row.siswa ||
-                                    "-"
-                                )}
-                            </td>
-
-                            <td>
-                                ${escapeHtml(
-                                    row.keterangan ||
-                                    "-"
-                                )}
-                            </td>
-
-                            <td class="fee-cell">
-                                ${formatRupiah(
-                                    fee
-                                )}
-                            </td>
-
-                            <td>
-                                <span class="type-badge">
-                                    ${escapeHtml(
-                                        row.tipe ||
-                                        "fee"
-                                    )}
-                                </span>
-                            </td>
-
-                        </tr>
-                    `;
-                }
-            )
-            .join("");
-
-
-    detailTotal.textContent =
-        formatRupiah(total);
+    printWindow.document.open();
+    printWindow.document.write(buildPrintDocument());
+    printWindow.document.close();
 }
 
-
-// =========================================================
-// CLOSE MODAL
-// =========================================================
-
-function closeModal() {
-
-    detailModal.classList.remove(
-        "show"
-    );
+async function initialize() {
+    const { data: { session }, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) { window.location.href = "index.html"; return; }
+    const { data: staff, error: staffError } = await db.from("staff").select("kode,nama,level").eq("email", session.user.email).maybeSingle();
+    if (staffError) throw staffError;
+    if (!staff || Number(staff.level) !== 4) { window.location.replace("dashboard.html"); return; }
+    $("profileDetail").textContent = `${staff.nama || staff.kode} · Level ${staff.level}`;
+    const [{ data: tentors, error: tentorError }, transactions] = await Promise.all([
+        db.from("master_tentor").select("kode,nama"),
+        fetchTransactions()
+    ]);
+    if (tentorError) throw tentorError;
+    state.tentors = tentors || [];
+    state.rows = normalizeRows(transactions || []);
+    $("reportSection").hidden = false;
+    $("loadingState").hidden = true;
+    render();
+    $("exportPdf").addEventListener("click", exportPdf);
 }
 
-closeModalButton.addEventListener(
-    "click",
-    closeModal
-);
-
-
-// Klik area luar modal
-
-detailModal.addEventListener(
-    "click",
-    event => {
-
-        if (
-            event.target ===
-            detailModal
-        ) {
-
-            closeModal();
-
-        }
-
-    }
-);
-
-
-// ESC
-
-document.addEventListener(
-    "keydown",
-    event => {
-
-        if (
-            event.key === "Escape" &&
-            detailModal.classList.contains("show")
-        ) {
-
-            closeModal();
-
-        }
-
-    }
-);
-
-
-// =========================================================
-// UPDATE PERIODE
-// =========================================================
-
-function updatePeriodeLabel(
-    startDate,
-    endDate
-) {
-
-    periodeLabel.textContent =
-        `Periode: ${formatDate(startDate)} sampai ${formatDate(endDate)}`;
-}
-
-
-// =========================================================
-// LOAD REPORT
-// =========================================================
-
-async function loadReport() {
-
-    const startDate =
-        tanggalAwalInput.value;
-
-    const endDate =
-        tanggalAkhirInput.value;
-
-
-    if (!startDate || !endDate) {
-
-        renderEmptyState();
-
-        periodeLabel.textContent =
-            "Pilih tanggal untuk menampilkan laporan.";
-
-        return;
-    }
-
-
-    if (startDate > endDate) {
-
-        periodeLabel.textContent =
-            "Tanggal awal tidak boleh lebih besar dari tanggal akhir.";
-
-        renderEmptyState();
-
-        return;
-    }
-
-
-    try {
-
-        /*
-         * Pastikan user sudah login.
-         */
-
-        const {
-            data: sessionData,
-            error: sessionError
-        } =
-            await supabaseClient.auth.getSession();
-
-
-        if (sessionError) {
-            throw sessionError;
-        }
-
-
-        if (!sessionData.session) {
-
-            window.location.href =
-                "index.html";
-
-            return;
-        }
-
-
-        const email = sessionData.session.user.email;
-        if (!email) throw new Error("Email sesi login tidak tersedia.");
-        const { data: staff, error: staffError } = await supabaseClient
-            .from("staff")
-            .select("level")
-            .eq("email", email)
-            .maybeSingle();
-        if (staffError) throw staffError;
-        if (!staff) throw new Error("Profil staff untuk akun ini tidak ditemukan.");
-
-        currentStaffLevel = Number(staff.level);
-        if ([1, 2].includes(currentStaffLevel)) {
-            currentReportMode = "tentor";
-            const ownReport = await fetchTentorReport(startDate, endDate);
-            renderTentorReport(ownReport, startDate, endDate);
-        } else {
-            const rows = await fetchReportData(startDate, endDate);
-            renderRows(rows);
-            updatePeriodeLabel(startDate, endDate);
-        }
-
-
-    } catch (error) {
-
-        console.error(
-            "Gagal memuat laporan fee tentor:",
-            error
-        );
-
-
-        if (currentReportMode === "tentor") {
-            tentorFeeSummary.hidden = true;
-            totalFeeElement.textContent = "—";
-            lastUpdateElement.textContent = "—";
-            reportContainer.innerHTML = '<div class="empty-state">' + escapeHtml(error?.code === "PGRST202" || error?.code === "42883" ? "RPC laporan_fee_tentor_saya belum tersedia. Terapkan SQL manual sebelum laporan digunakan." : error?.message || "Estimasi fee gagal dimuat.") + '</div>';
-        } else {
-            periodeLabel.textContent =
-                error?.message ||
-                "Terjadi kesalahan saat memuat laporan.";
-            renderEmptyState();
-        }
+async function fetchTransactions() {
+    const pageSize = 1000;
+    const rows = [];
+    for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await db.from("tentor_bonus")
+            .select("*")
+            .gte("tanggal", REPORT_START).lte("tanggal", REPORT_END)
+            .order("tanggal", { ascending: true }).order("kode", { ascending: true })
+            .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        rows.push(...(data || []));
+        if (!data || data.length < pageSize) return rows;
     }
 }
 
-
-// =========================================================
-// FILTER
-// =========================================================
-
-filterForm.addEventListener(
-    "submit",
-    async event => {
-
-        event.preventDefault();
-
-        await loadReport();
-
-    }
-);
-
-
-// =========================================================
-// RESET
-// =========================================================
-
-resetFilterButton.addEventListener(
-    "click",
-    async () => {
-
-        setDefaultRange();
-
-        await loadReport();
-
-    }
-);
-
-
-// =========================================================
-// START
-// =========================================================
-
-setDefaultRange();
-
-loadReport();
+initialize().catch((error) => {
+    console.error("Laporan fee tentor gagal dimuat:", error?.code || "unknown");
+    $("loadingState").hidden = true;
+    $("pageMessage").textContent = error?.message || "Laporan gagal dimuat.";
+});
