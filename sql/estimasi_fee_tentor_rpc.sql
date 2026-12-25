@@ -34,7 +34,7 @@ begin
     select s.* into v_actor
       from public.staff s
      where lower(s.email) = v_email;
-    if not found or coalesce(v_actor.level, 0) not in (1, 2) then
+    if not found or coalesce(v_actor.level, 0) = 4 then
         raise exception 'Akun ini tidak memiliki akses estimasi fee tentor.'
             using errcode = '42501';
     end if;

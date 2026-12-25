@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+  <title>Estimasi Fee Tentor - Bimbel Connect</title>
+  <link rel="icon" href="icon.ico">
+  <link rel="stylesheet" href="assets/css/dashboard.css">
+  <link rel="stylesheet" href="assets/css/internal-mobile.css">
+  <link rel="stylesheet" href="assets/css/app-theme.css">
+  <link rel="stylesheet" href="assets/css/estimasi-fee-tentor.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="internal-page">
+  <main class="page estimasi-page">
+    <header class="internal-hero">
+      <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+      <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Perkiraan honorarium</p><h1>Laporan Estimasi Fee Tentor</h1><div id="profileDetail" class="profile-detail">Memeriksa sesi...</div></div></div>
+    </header>
+    <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+    <section class="input-card estimasi-filter">
+      <div><h2 class="section-title">Periode laporan</h2><p class="section-subtitle">Nilai merupakan estimasi berdasarkan data KBM dan bonus pada periode terpilih.</p></div>
+      <form id="filterForm" class="period-form">
+        <label for="month">Bulan</label><select id="month" required></select>
+        <label for="year">Tahun</label><input id="year" type="number" min="2000" max="2100" required>
+        <button class="primary-button" type="submit">Tampilkan</button>
+      </form>
+    </section>
+    <section class="input-card estimasi-results">
+      <div class="results-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="periodLabel" class="section-subtitle"></p></div><div class="grand-total"><span>Total estimasi seluruh tentor</span><strong id="grandTotal">Rp 0</strong></div></div>
+      <div id="reportContainer" class="report-container" role="status">Memuat laporan...</div>
+    </section>
+    <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+  </main>
+  <script src="assets/js/estimasi-fee-tentor.js"></script>
+</body>
+</html>
