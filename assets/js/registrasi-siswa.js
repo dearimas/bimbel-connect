@@ -5,6 +5,7 @@ const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const state = { lastSuccessfulPayload: null };
+const CLASS_ORDER = ["PAUD", "TK A", "TK B", "SD 1", "SD 2", "SD 3", "SD 4", "SD 5", "SD 6", "SMP 1", "SMP 2", "SMP 3", "SMA 1", "SMA 2", "SMA 3", "SMK Reg", "UTBK"];
 
 function todayJakarta() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
@@ -32,12 +33,17 @@ function errorMessage(error) {
 
 async function loadMasters() {
     const [kelasResult, jenisResult] = await Promise.all([
-        supabaseClient.from("master_kelas").select("kode,nama").eq("aktif", true).order("nama", { ascending: true }),
+        supabaseClient.from("master_kelas").select("kode,nama").eq("aktif", true),
         supabaseClient.from("master_jenis_bimbingan").select("kode,nama,urutan").eq("aktif", true).order("urutan", { ascending: true })
     ]);
     if (kelasResult.error) throw kelasResult.error;
     if (jenisResult.error) throw jenisResult.error;
-    const kelas = kelasResult.data || [];
+    const classRank = new Map(CLASS_ORDER.map((name, index) => [name.toLocaleLowerCase("id-ID"), index]));
+    const kelas = (kelasResult.data || [])
+        .map((row) => ({ row, rank: classRank.get(String(row.nama || "").trim().toLocaleLowerCase("id-ID")) }))
+        .filter((item) => item.rank !== undefined)
+        .sort((a, b) => a.rank - b.rank)
+        .map((item) => item.row);
     const jenis = jenisResult.data || [];
     $("kelasKode").innerHTML = '<option value="">Pilih kelas</option>' + kelas.map((row) =>
         `<option value="${escapeHtml(row.kode)}">${escapeHtml(row.nama || row.kode)}</option>`).join("");
@@ -81,6 +87,8 @@ function validatePayload(payload) {
     if (!payload.p_kelas_kode) return "Pilih kelas siswa.";
     if (!payload.p_pilihan_bimbingan) return "Pilih jenis bimbingan.";
     if (!payload.p_jenis_kelamin) return "Pilih jenis kelamin.";
+    if (!payload.p_no_hp) return "Nomor HP siswa wajib diisi.";
+    if (!payload.p_no_hp_ortu) return "Nomor HP orang tua wajib diisi.";
     if (payload.p_email && !$("email").validity.valid) return "Format email tidak valid.";
     return "";
 }
