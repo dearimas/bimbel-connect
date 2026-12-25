@@ -65,7 +65,9 @@ function render(tentors, period) {
     }).join("");
     grandTotal.textContent = moneyFormat.format(allTotal);
     periodLabel.textContent = `Periode ${new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date(period.year, period.month - 1, 1))}`;
-    reportContainer.innerHTML = cards || '<div class="estimate-empty">Belum ada data estimasi pada periode ini.</div>';
+    reportContainer.innerHTML = cards
+        ? `<div class="estimasi-reports">${cards}</div>`
+        : '<div class="estimate-empty">Belum ada data estimasi pada periode ini.</div>';
 }
 
 async function loadReport() {

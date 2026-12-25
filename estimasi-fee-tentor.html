@@ -19,16 +19,24 @@
       <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Perkiraan honorarium</p><h1>Laporan Estimasi Fee Tentor</h1><div id="profileDetail" class="profile-detail">Memeriksa sesi...</div></div></div>
     </header>
     <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+    <div class="estimate-print-heading" aria-hidden="true">
+      <h1>Laporan Estimasi Fee Tentor</h1>
+    </div>
+    <section class="estimate-warning" role="note" aria-labelledby="estimateWarningTitle">
+      <h2 id="estimateWarningTitle">PERHATIAN — ESTIMASI FEE</h2>
+      <p>Nominal yang ditampilkan pada laporan ini merupakan angka estimasi atau acuan perhitungan berdasarkan data transaksi dan tarif yang tersedia. Nilai ini belum final dan dapat berubah setelah dilakukan pemeriksaan serta penyesuaian oleh pihak yang berwenang.</p>
+      <p>Laporan ini bukan bukti persetujuan fee dan bukan dasar pembayaran final.</p>
+    </section>
     <section class="input-card estimasi-filter">
       <div><h2 class="section-title">Periode laporan</h2><p class="section-subtitle">Nilai merupakan estimasi berdasarkan data KBM dan bonus pada periode terpilih.</p></div>
       <form id="filterForm" class="period-form">
-        <label for="month">Bulan</label><select id="month" required></select>
-        <label for="year">Tahun</label><input id="year" type="number" min="2000" max="2100" required>
+        <div class="period-field"><label for="month">Bulan</label><select id="month" required></select></div>
+        <div class="period-field"><label for="year">Tahun</label><input id="year" type="number" min="2000" max="2100" required></div>
         <button class="primary-button" type="submit">Tampilkan</button>
       </form>
     </section>
     <section class="input-card estimasi-results">
-      <div class="results-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="periodLabel" class="section-subtitle"></p></div><div class="grand-total"><span>Total estimasi seluruh tentor</span><strong id="grandTotal">Rp 0</strong></div></div>
+      <div class="results-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="periodLabel" class="section-subtitle"></p></div><div class="grand-total"><span>Total estimasi periode</span><strong id="grandTotal">Rp 0</strong></div></div>
       <div id="reportContainer" class="report-container" role="status">Memuat laporan...</div>
     </section>
     <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>

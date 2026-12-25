@@ -1,1 +1,370 @@
-.estimasi-page{padding-bottom:44px}.estimasi-filter,.estimasi-results{max-width:1180px;margin:0 auto 18px}.estimasi-filter{display:flex;justify-content:space-between;align-items:center;gap:18px}.period-form{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.period-form label{font-size:13px;font-weight:700}.period-form select,.period-form input{min-height:40px;padding:0 10px;border:1px solid var(--bc-border);border-radius:9px;background:#fff;color:var(--bc-text)}.period-form input{width:96px}.results-heading{display:flex;justify-content:space-between;align-items:start;gap:16px;margin-bottom:16px}.grand-total,.tentor-estimate-total{display:flex;flex-direction:column;gap:4px;text-align:right}.grand-total span,.tentor-estimate-total span{font-size:12px;color:var(--bc-muted)}.grand-total strong,.tentor-estimate-total strong{font-size:19px;color:var(--bc-green-strong)}.estimasi-reports{display:grid;gap:16px}.estimasi-tentor{padding:16px;border:1px solid var(--bc-border);border-radius:14px;background:#fff}.estimasi-tentor-header{display:flex;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--bc-border)}.estimasi-tentor-header h3{margin:2px 0;color:var(--bc-text)}.estimasi-tentor-header p{margin:0;color:var(--bc-muted);font-size:12px}.estimate-label{margin:0;color:var(--bc-green-strong);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}.estimate-category{margin-top:13px}.estimate-category h4{margin:0 0 7px}.estimate-table-wrap{overflow:auto}.estimate-table-wrap table{width:100%;min-width:740px;border-collapse:collapse}.estimate-table-wrap th,.estimate-table-wrap td{padding:8px;border-bottom:1px solid var(--bc-border);text-align:left;vertical-align:top;font-size:12px}.estimate-table-wrap th{background:#f7f5f6;color:var(--bc-muted)}.estimate-table-wrap .amount{text-align:right;white-space:nowrap}.estimate-table-wrap .subtotal th{background:#f1f7f2;color:var(--bc-text)}.estimate-table-wrap .subtotal th:first-child{text-align:right}.estimate-empty{padding:20px;text-align:center;color:var(--bc-muted)}@media(max-width:760px){.estimasi-filter,.results-heading{align-items:stretch;flex-direction:column}.period-form{justify-content:flex-start}.grand-total{text-align:left}.estimasi-tentor{padding:12px}.estimasi-tentor-header h3{font-size:17px}}@media print{.internal-hero,.estimasi-filter,.app-footer,.page-message{display:none!important}.estimasi-results{border:0;box-shadow:none}.results-heading{margin-bottom:8px}.estimate-table-wrap{overflow:visible}.estimate-table-wrap table{min-width:0}}
+.estimasi-page {
+    width: min(1180px, calc(100% - 32px));
+    margin-inline: auto;
+    padding: 0 0 42px;
+}
+
+.estimasi-filter,
+.estimasi-results,
+.estimate-warning {
+    margin: 0 0 18px;
+}
+
+.estimasi-filter {
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) auto;
+    align-items: end;
+    gap: 22px;
+}
+
+.period-form {
+    display: flex;
+    align-items: end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.period-field {
+    display: grid;
+    gap: 6px;
+}
+
+.period-field label {
+    color: var(--bc-text);
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.period-form select,
+.period-form input {
+    min-width: 132px;
+    min-height: 42px;
+    padding: 0 12px;
+    border: 1px solid var(--bc-border);
+    border-radius: 10px;
+    background: #fff;
+    color: var(--bc-text);
+    font: inherit;
+}
+
+.period-form input {
+    min-width: 100px;
+    width: 100px;
+}
+
+.period-form select:focus-visible,
+.period-form input:focus-visible,
+.period-form button:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--bc-green-strong) 35%, transparent);
+    outline-offset: 2px;
+}
+
+.estimate-warning {
+    padding: 16px 19px;
+    border: 1px solid #e7d8a8;
+    border-left: 4px solid #b58b2a;
+    border-radius: 13px;
+    background: #fffaf0;
+    color: #4c432e;
+}
+
+.estimate-warning h2 {
+    margin: 0 0 7px;
+    color: #725817;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: .045em;
+}
+
+.estimate-warning p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.results-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+
+.results-heading .section-title {
+    margin: 0 0 5px;
+}
+
+.grand-total,
+.tentor-estimate-total {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    text-align: right;
+}
+
+.grand-total span,
+.tentor-estimate-total span {
+    color: var(--bc-muted);
+    font-size: 12px;
+}
+
+.grand-total strong,
+.tentor-estimate-total strong {
+    color: var(--bc-green-strong);
+    font-size: 19px;
+    font-variant-numeric: tabular-nums;
+}
+
+.estimasi-reports {
+    display: grid;
+    gap: 16px;
+}
+
+.estimasi-tentor {
+    min-width: 0;
+    padding: 16px;
+    border: 1px solid var(--bc-border);
+    border-radius: 14px;
+    background: #fff;
+}
+
+.estimasi-tentor-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: start;
+    gap: 16px;
+    padding-bottom: 13px;
+    border-bottom: 1px solid var(--bc-border);
+}
+
+.estimasi-tentor-header h3 {
+    margin: 3px 0 4px;
+    color: var(--bc-text);
+    font-size: 18px;
+}
+
+.estimasi-tentor-header p {
+    margin: 0;
+    color: var(--bc-muted);
+    font-size: 12px;
+}
+
+.estimate-label {
+    color: var(--bc-green-strong) !important;
+    font-size: 10px !important;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+}
+
+.tentor-estimate-total strong {
+    font-size: 17px;
+}
+
+.estimate-category {
+    margin-top: 15px;
+}
+
+.estimate-category h4 {
+    margin: 0 0 8px;
+    color: var(--bc-text);
+    font-size: 14px;
+}
+
+.estimate-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--bc-border);
+    border-radius: 10px;
+}
+
+.estimate-table-wrap table {
+    width: 100%;
+    min-width: 700px;
+    border-collapse: collapse;
+}
+
+.estimate-table-wrap th,
+.estimate-table-wrap td {
+    padding: 10px 11px;
+    border-bottom: 1px solid var(--bc-border);
+    text-align: left;
+    vertical-align: top;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.estimate-table-wrap th {
+    background: #f8f5f6;
+    color: var(--bc-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.estimate-table-wrap tbody tr:last-child th {
+    border-bottom: 0;
+}
+
+.estimate-table-wrap td.amount,
+.estimate-table-wrap th.amount {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+.estimate-table-wrap .subtotal th {
+    background: #f1f7f2;
+    color: var(--bc-text);
+    font-size: 12px;
+}
+
+.estimate-table-wrap .subtotal th:first-child {
+    text-align: right;
+}
+
+.estimate-empty {
+    padding: 22px;
+    color: var(--bc-muted);
+    text-align: center;
+}
+
+.estimate-print-heading {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .estimasi-page {
+        width: min(100% - 22px, 680px);
+    }
+
+    .estimasi-filter {
+        grid-template-columns: 1fr;
+        align-items: stretch;
+        gap: 14px;
+    }
+
+    .period-form {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(82px, .6fr);
+        align-items: end;
+    }
+
+    .period-field select,
+    .period-field input {
+        width: 100%;
+        min-width: 0;
+    }
+
+    .period-form button {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    .results-heading {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .grand-total,
+    .tentor-estimate-total {
+        text-align: left;
+    }
+
+    .estimasi-tentor {
+        padding: 13px;
+    }
+
+    .estimasi-tentor-header h3 {
+        font-size: 16px;
+    }
+}
+
+@media print {
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    body.internal-page {
+        background: #fff !important;
+        color: #222 !important;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+    }
+
+    .estimasi-page {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .internal-hero,
+    .estimasi-filter,
+    .app-footer,
+    .page-message {
+        display: none !important;
+    }
+
+    .estimate-print-heading {
+        display: block;
+        margin: 0 0 12px;
+    }
+
+    .estimate-print-heading h1 {
+        margin: 0;
+        color: #29252a;
+        font-size: 20px;
+    }
+
+    .estimate-warning {
+        margin-bottom: 14px;
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .estimate-warning p {
+        font-size: 10px;
+    }
+
+    .estimasi-results {
+        margin: 0;
+        padding: 0;
+        border: 0;
+        box-shadow: none;
+    }
+
+    .results-heading {
+        margin-bottom: 10px;
+    }
+
+    .estimasi-tentor {
+        padding: 10px;
+        break-inside: auto;
+        page-break-inside: auto;
+    }
+
+    .estimate-table-wrap {
+        overflow: visible;
+        border-radius: 0;
+    }
+
+    .estimate-table-wrap table {
+        min-width: 0;
+    }
+
+    .estimate-table-wrap thead {
+        display: table-header-group;
+    }
+
+    .estimate-table-wrap tr,
+    .estimate-category h4 {
+        break-inside: avoid;
+        page-break-inside: avoid;
+    }
+
+    .estimate-table-wrap th,
+    .estimate-table-wrap td {
+        padding: 6px;
+        font-size: 9px;
+    }
+}
