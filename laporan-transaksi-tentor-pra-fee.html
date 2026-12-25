@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Laporan Transaksi Tentor (Pra-Fee) - Bimbel Connect</title>
+  <link rel="icon" href="icon.ico" />
+  <link rel="stylesheet" href="assets/css/dashboard.css" />
+  <link rel="stylesheet" href="assets/css/kbm.css" />
+  <link rel="stylesheet" href="assets/css/internal-mobile.css" />
+  <link rel="stylesheet" href="assets/css/laporan-transaksi-tentor-pra-fee.css" />
+  <link rel="stylesheet" href="assets/css/app-theme.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="internal-page">
+  <div class="page prafee-page">
+    <header class="internal-hero">
+      <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+      <div class="internal-title-row">
+        <span class="internal-title-icon" aria-hidden="true">Rp</span>
+        <div>
+          <p class="internal-eyebrow">Transaksi sumber fee</p>
+          <h1>Laporan Transaksi Tentor (Pra-Fee)</h1>
+          <div id="profileDetail" class="profile-detail">Memeriksa sesi...</div>
+        </div>
+      </div>
+    </header>
+    <main class="content prafee-content">
+      <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+      <div id="loadingState" class="list-state" role="status">Memeriksa sesi dan akses...</div>
+      <section id="reportSection" hidden>
+        <section class="input-card prafee-filter">
+          <div class="prafee-heading"><h2 class="section-title">Periode laporan</h2><p class="section-subtitle">Menampilkan KBM dan transaksi manual sebelum diproses menjadi fee.</p></div>
+          <form id="filterForm" class="prafee-form">
+            <label class="form-field" for="reportMonth">Bulan dan tahun<input id="reportMonth" type="month" value="2026-12" required /></label>
+            <button class="primary-button" type="submit">Tampilkan</button>
+            <button class="secondary-button" id="printReport" type="button" disabled>Export PDF / Cetak</button>
+          </form>
+        </section>
+        <section class="prafee-note" id="tariffNote" hidden></section>
+        <section class="input-card prafee-report-card">
+          <div class="prafee-print-heading"><h1>Laporan Transaksi Tentor (Pra-Fee)</h1><p id="printPeriod"></p></div>
+          <div class="prafee-summary"><div><h2 class="section-title">Hasil laporan</h2><p id="resultSummary" class="section-subtitle">Memuat transaksi...</p></div><div class="prafee-total"><span>Total keseluruhan</span><strong id="grandTotal">Rp 0</strong></div></div>
+          <div id="resultState" class="list-state">Memuat transaksi...</div>
+          <div id="tentorReports" class="prafee-tentors"></div>
+        </section>
+      </section>
+    </main>
+    <footer class="app-footer"><img src="icon.ico" alt="" /><span>Bimbingan Belajar Connect</span></footer>
+  </div>
+  <script src="assets/js/laporan-transaksi-tentor-pra-fee.js"></script>
+</body>
+</html>
