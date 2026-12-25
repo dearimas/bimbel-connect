@@ -1,0 +1,83 @@
+[33m5738f70[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m ok
+[33m25dee4b[m lap
+[33m255a205[m lap-fee
+[33m2221e2a[m persetujuan
+[33m4ca0f0c[m hh
+[33mcf9d945[m dd
+[33m1aeb507[m level3
+[33mdec55bd[m admin harian done
+[33m3f33c37[m Merge branch 'main' of https://github.com/dearimas/bimbel-connect
+[33m4807a1a[m pembatasan
+[33mac66c14[m ijin
+[33m55b384f[m menu
+[33m158aed0[m tes
+[33m06fe8bd[m menu
+[33mf3e621a[m a
+[33m3bc20db[m tt
+[33m6a32f57[m test
+[33m8581330[m k
+[33mbede6a4[m re
+[33mef7e05a[m absen
+[33me69b794[m tes
+[33m63024d3[m admin1
+[33mfb51093[m u
+[33mf4cc0b6[m rer
+[33m36180ef[m tentor done
+[33mf4d9cc9[m u
+[33ma2f6a60[m uang
+[33mc1657e2[m pembayaran
+[33m79f06a2[m theme2
+[33m0c6c500[m theme
+[33ma6807ed[m pp
+[33mccedc58[m revisi ijin
+[33m35e16a7[m ijin
+[33m2755d74[m test
+[33m85c8ce5[m tahap 1 done
+[33ma18f7a7[m sip
+[33mbcdc28d[m kbm bug
+[33m653f927[m tentor done
+[33mcb6cdee[m ganti theme
+[33md90783f[m kbm
+[33m1aa33b5[m hehe
+[33m5d011af[m Merge branch 'main' of https://github.com/dearimas/bimbel-connect
+[33m606d20b[m aa
+[33m15ec9d0[m Restore Supabase client and UI elements
+[33mb78cb07[m Refactor and restore supabase client initialization
+[33mbe1da2d[m Refactor script.js to add Supabase client and improve formatting
+[33md04393a[m Refactor script.js to add Supabase client and improve UI
+[33mb48fec3[m Add pastel colors for table row types
+[33m3e854f7[m Refactor script.js to add Supabase client initialization
+[33m8e1eea8[m Update script.js
+[33m1987181[m Restore Supabase client and UI elements
+[33mc57649d[m Refactor and update supabase client initialization
+[33m40f937c[m Refactor script.js to restore Supabase client and UI elements
+[33m4683d58[m Refactor CSS styles for layout and design
+[33mf1e02e9[m Fix HTML formatting and add last update timestamp
+[33mc6f6c68[m Refactor report loading to include last update
+[33mf47478a[m Refactor script.js to improve readability and structure
+[33mf104086[m Add 'Materi' column to report table
+[33m7de32d2[m Create a
+[33m2a7ca0f[m Update index.html
+[33m9ef5197[m Refactor and restore supabase client initialization
+[33mcb15ff0[m Add files via upload
+[33mf76d906[m Refactor HTML structure and remove redundancy
+[33mf75a00e[m Update CSS styles and variables for better design
+[33m14f7798[m Refactor laporan-fee-tentor.js for clarity
+[33m32486ae[m Enhance report functionality with date formatting and error handling
+[33m18e1258[m Add styles for last update label in CSS
+[33md23ce8a[m Add last update label to laporan-fee-tentor.html
+[33m51255dd[m Update laporan-fee-tentor.js
+[33m9980f37[m Refactor HTML structure and improve readability
+[33m168f014[m Update laporan-fee-tentor.css
+[33m0b7e434[m Fix variable naming and enhance report rendering
+[33m1f80117[m done
+[33m0c04f66[m pengeluaran
+[33mb34ded6[m Update laporan-pengeluaran.js
+[33m4c8764b[m Update laporan-pengeluaran.js
+[33ma81cf40[m pengeluaran done
+[33mf6412c3[m sip
+[33m35a4d9b[m tgl
+[33m02fc34c[m Update dashboard.html
+[33mfaba6d8[m j
+[33m8c404ee[m a
+[33m979e421[m Fix kelasKode assignment in pembayaran.js
