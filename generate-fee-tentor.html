@@ -5,7 +5,7 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Generate Fee Tentor - Bimbel Connect</title>
+  <title>Validasi Fee Tentor - Bimbel Connect</title>
   <link rel="icon" href="icon.ico">
   <link rel="stylesheet" href="assets/css/dashboard.css">
   <link rel="stylesheet" href="assets/css/internal-mobile.css">
@@ -13,50 +13,70 @@
   <link rel="stylesheet" href="assets/css/generate-fee-tentor.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body class="internal-page">
+<body class="internal-page" hidden>
   <main class="page generate-page">
     <header class="internal-hero">
       <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
-      <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Validasi dan pembentukan saldo</p><h1>Generate Fee Tentor</h1><div id="profileDetail" class="profile-detail">Memeriksa sesi...</div></div></div>
+      <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Pemeriksaan transaksi tentor</p><h1>Validasi Fee Tentor</h1><div id="profileDetail" class="profile-detail">Memeriksa sesi...</div></div></div>
     </header>
 
     <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
     <div id="loadingState" class="generate-state" role="status">Memeriksa sesi dan akses...</div>
 
-    <section id="generateContent" hidden>
+    <section id="validationContent" hidden>
       <section class="input-card generate-filter">
-        <div class="generate-section-heading"><h2 class="section-title">Periode dan Tentor</h2><p class="section-subtitle">Pilih periode dan tentor aktif untuk melihat estimasi sebelum generate fee.</p></div>
-        <form id="generateFilterForm" class="generate-form">
+        <div class="generate-section-heading"><h2 class="section-title">Filter Transaksi</h2><p class="section-subtitle">Pilih periode dan satu tentor aktif untuk memuat transaksi yang akan diperiksa.</p></div>
+        <form id="validationFilterForm" class="generate-form">
           <label class="generate-field" for="month">Bulan<select id="month" required></select></label>
           <label class="generate-field" for="year">Tahun<input id="year" type="number" min="2000" max="2100" required></label>
           <label class="generate-field generate-teacher-field" for="teacherSelect">Tentor aktif<select id="teacherSelect" required><option value="">Memuat tentor...</option></select></label>
-          <div class="generate-actions">
-            <button class="secondary-button" type="submit" id="previewButton">Tampilkan Preview</button>
-            <button class="primary-button" type="button" id="generateButton" disabled>Generate Fee</button>
-          </div>
+          <div class="generate-actions"><button class="primary-button" id="loadButton" type="submit">Tampilkan Transaksi</button></div>
         </form>
       </section>
 
-      <section class="input-card generate-preview" aria-labelledby="previewTitle">
+      <section class="input-card generate-preview" aria-labelledby="transactionTitle">
         <div class="preview-heading">
-          <div><h2 id="previewTitle" class="section-title">Preview Estimasi</h2><p id="previewPeriod" class="section-subtitle">Pilih periode dan tentor, lalu tampilkan preview.</p></div>
-          <div class="preview-total"><span>Total estimasi tentor</span><strong id="previewTotal">Rp 0</strong></div>
+          <div><h2 id="transactionTitle" class="section-title">Transaksi Tentor</h2><p id="previewPeriod" class="section-subtitle">Pilih periode dan tentor untuk memuat rincian.</p><p id="periodPaymentStatus" class="period-payment-status" hidden></p></div>
+          <button class="secondary-button add-transaction-button" id="openAddDialog" type="button" disabled>Tambah Transport/Bonus</button>
         </div>
-        <div id="previewContainer" class="preview-container" role="status">Preview belum dimuat.</div>
+        <div id="transactionList" class="transaction-list" role="status">Transaksi belum dimuat.</div>
       </section>
 
-      <section id="generateResult" class="input-card generate-result" aria-live="polite" hidden>
-        <h2 class="section-title">Hasil Generate</h2>
-        <p id="generateResultMessage" class="section-subtitle"></p>
-        <dl class="generate-summary">
-          <div><dt>Jumlah dihapus</dt><dd id="resultDeleted">0</dd></div>
-          <div><dt>Jumlah KBM</dt><dd id="resultKbm">0</dd></div>
-          <div><dt>Jumlah bonus</dt><dd id="resultBonus">0</dd></div>
-          <div><dt>Jumlah kasbon</dt><dd id="resultKasbon">0</dd></div>
-          <div class="result-grand"><dt>Total dibuat</dt><dd id="resultTotal">Rp 0</dd></div>
-        </dl>
+      <section class="input-card draft-summary" aria-labelledby="draftSummaryTitle">
+        <h2 id="draftSummaryTitle" class="section-title">Ringkasan Draft</h2>
+        <div class="draft-summary-grid">
+          <article><span>Total transaksi yang di-ACC</span><strong id="summaryApproved">Rp 0</strong></article>
+          <article><span>Total revisi</span><strong id="summaryRevised">Rp 0</strong></article>
+          <article><span>Total tambahan</span><strong id="summaryAdded">Rp 0</strong></article>
+          <article><span>Total kas bon</span><strong id="summaryKasbon">Rp 0</strong></article>
+          <article class="draft-final-total"><span>Total akhir draft</span><strong id="summaryFinal">Rp 0</strong></article>
+        </div>
+        <div class="draft-actions"><button class="secondary-button" id="resetDraftButton" type="button" disabled>Reset/Batal</button><button class="primary-button" id="saveDraftButton" type="button" disabled>Simpan Transaksi</button></div>
+        <p class="backend-note">Perubahan validasi saat ini hanya tersimpan sementara di halaman. Penyimpanan database menunggu RPC backend validasi atomik.</p>
       </section>
     </section>
+
+    <dialog class="validation-dialog" id="revisionDialog" aria-labelledby="revisionTitle">
+      <form id="revisionForm" class="validation-dialog-form">
+        <div class="validation-dialog-heading"><div><p class="dialog-eyebrow">Perubahan sementara</p><h2 id="revisionTitle">Revisi Nominal</h2></div><button class="dialog-close" type="button" data-close-dialog="revisionDialog" aria-label="Tutup">×</button></div>
+        <p class="revision-original">Nominal awal: <strong id="revisionOriginal">Rp 0</strong></p>
+        <label class="generate-field" for="revisionAmount">Nominal revisi (Rupiah)<input id="revisionAmount" inputmode="numeric" autocomplete="off" required></label>
+        <label class="generate-field" for="revisionReason">Alasan revisi<textarea id="revisionReason" rows="4" maxlength="1000" required></textarea></label>
+        <div class="generate-actions dialog-actions"><button class="secondary-button" type="button" data-close-dialog="revisionDialog">Batal</button><button class="primary-button" type="submit">Terapkan Revisi</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="validation-dialog" id="addDialog" aria-labelledby="addTitle">
+      <form id="addForm" class="validation-dialog-form">
+        <div class="validation-dialog-heading"><div><p class="dialog-eyebrow">Tambahan sementara</p><h2 id="addTitle">Tambah Transport/Bonus</h2></div><button class="dialog-close" type="button" data-close-dialog="addDialog" aria-label="Tutup">×</button></div>
+        <label class="generate-field" for="addType">Jenis transaksi<select id="addType" required><option value="2">Transport</option><option value="4">Bonus</option></select></label>
+        <label class="generate-field" for="addDate">Tanggal<input id="addDate" type="date" required></label>
+        <label class="generate-field" for="addAmount">Nominal (Rupiah)<input id="addAmount" inputmode="numeric" autocomplete="off" required></label>
+        <label class="generate-field" for="addNote">Catatan<textarea id="addNote" rows="3" maxlength="1000"></textarea></label>
+        <div class="generate-actions dialog-actions"><button class="secondary-button" type="button" data-close-dialog="addDialog">Batal</button><button class="primary-button" type="submit">Tambah ke Draft</button></div>
+      </form>
+    </dialog>
+
     <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
   </main>
   <script src="assets/js/generate-fee-tentor.js"></script>

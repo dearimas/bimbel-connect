@@ -5,7 +5,20 @@ const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 const currency = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
-const state = { staff: null, tentors: [], preview: null, previewKey: "", previewRequestId: 0, validPreviewRequestId: null, generating: false };
+const digitsFormat = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
+const TRANSACTION_TYPES = { 2: "Transport", 4: "Bonus", 6: "Reimbursement", 7: "Honorarium" };
+const state = {
+    staff: null,
+    tentors: [],
+    rows: [],
+    baseline: [],
+    loadedKey: "",
+    loadedSelection: null,
+    periodPaid: false,
+    paymentStatusKnown: false,
+    loadingId: 0,
+    revisionTarget: null,
+};
 
 function escapeHtml(value) {
     return String(value ?? "-").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -16,6 +29,25 @@ function setMessage(message, type = "") {
     $("pageMessage").className = `page-message${type ? ` ${type}` : ""}`;
 }
 
+function parseRpcData(data) {
+    if (typeof data === "string") {
+        try { return JSON.parse(data); } catch (_) { return data; }
+    }
+    return data;
+}
+
+function getRows(data, rpcName) {
+    const result = parseRpcData(data);
+    if (Array.isArray(result)) return result;
+    if (result && typeof result === "object") {
+        for (const key of ["items", "tentor", "rows", "data"]) {
+            if (Array.isArray(result[key])) return result[key];
+        }
+    }
+    if (result == null) return [];
+    throw new Error(`Format data RPC ${rpcName} tidak sesuai.`);
+}
+
 function selectedPeriod() {
     const month = Number($("month").value);
     const year = Number($("year").value);
@@ -24,139 +56,303 @@ function selectedPeriod() {
     return {
         start: `${year}-${monthPart}-01`,
         end: `${year}-${monthPart}-${String(lastDay).padStart(2, "0")}`,
-        label: new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date(year, month - 1, 1))
+        label: new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date(year, month - 1, 1))
     };
 }
 
-function currentPreviewKey(period = selectedPeriod(), teacherCode = $("teacherSelect").value) {
-    return `${period.start}|${teacherCode}`;
+function selectionSnapshot() {
+    const period = selectedPeriod();
+    const tentorKode = $("teacherSelect").value;
+    return { ...period, tentorKode, key: `${period.start}|${tentorKode}` };
 }
 
-function invalidatePreview() {
-    state.previewRequestId += 1;
-    state.preview = null;
-    state.previewKey = "";
-    state.validPreviewRequestId = null;
-    $("generateButton").disabled = true;
-    $("generateResult").hidden = true;
-    $("previewTotal").textContent = currency.format(0);
-    $("previewPeriod").textContent = "Pilihan berubah. Tampilkan kembali preview sebelum generate.";
-    $("previewContainer").textContent = "Preview perlu dimuat kembali untuk pilihan saat ini.";
+function isDirty() {
+    return state.rows.some((row) => row.source === "added" || row.status === "acc" || row.status === "revised");
 }
 
-function parseRpcData(data) {
-    if (typeof data === "string") {
-        try { return JSON.parse(data); } catch (_) { return data; }
+function isCurrentViewEditable() {
+    return Boolean(state.loadedKey) && state.loadedKey === selectionSnapshot().key && !state.periodPaid && state.paymentStatusKnown;
+}
+
+function money(value) {
+    return currency.format(Number(value) || 0);
+}
+
+function cloneRows(rows) {
+    return rows.map((row) => ({ ...row }));
+}
+
+function rowValue(row) {
+    if (row.source === "kasbon") return -Math.abs(Number(row.originalAmount) || 0);
+    if (row.status === "revised") return Number(row.revisedAmount) || 0;
+    return Number(row.originalAmount) || 0;
+}
+
+function renderSummary() {
+    const editableRows = state.rows.filter((row) => row.source !== "kasbon" && !row.cancelled);
+    const approved = editableRows.filter((row) => row.status === "acc").reduce((sum, row) => sum + rowValue(row), 0);
+    const revised = editableRows.filter((row) => row.status === "revised").reduce((sum, row) => sum + rowValue(row), 0);
+    const added = editableRows.filter((row) => row.source === "added").reduce((sum, row) => sum + rowValue(row), 0);
+    const kasbon = state.rows.filter((row) => row.source === "kasbon").reduce((sum, row) => sum + Math.abs(Number(row.originalAmount) || 0), 0);
+    $("summaryApproved").textContent = money(approved);
+    $("summaryRevised").textContent = money(revised);
+    $("summaryAdded").textContent = money(added);
+    $("summaryKasbon").textContent = money(kasbon);
+    $("summaryFinal").textContent = money(state.periodPaid ? 0 : approved + revised + added - kasbon);
+}
+
+function statusMarkup(row) {
+    if (state.periodPaid) return '<span class="validation-status paid">Sudah dibayar</span>';
+    if (!state.paymentStatusKnown) return '<span class="validation-status unavailable">Status pembayaran tidak diketahui</span>';
+    if (row.cancelled) return '<span class="validation-status cancelled">Dibatalkan</span>';
+    if (row.source === "kasbon") return '<span class="validation-status deduction">Pengurang · baca saja</span>';
+    if (row.source === "added") return '<span class="validation-status added">Tambahan · draft</span>';
+    if (row.status === "acc") return '<span class="validation-status approved">ACC nominal awal</span>';
+    if (row.status === "revised") return '<span class="validation-status revised">Direvisi</span>';
+    return '<span class="validation-status pending">Belum divalidasi</span>';
+}
+
+function renderTransactions() {
+    const canEdit = isCurrentViewEditable();
+    const liveRows = state.rows;
+    if (!state.loadedKey) {
+        $("transactionList").textContent = "Pilih periode dan tentor, lalu tampilkan transaksi.";
+        $("openAddDialog").disabled = true;
+    } else if (state.loadedKey !== selectionSnapshot().key) {
+        const note = isDirty()
+            ? "Filter berubah. Draft tetap dipertahankan; reset draft sebelum memuat pilihan lain."
+            : "Filter berubah. Data yang terlihat masih dari pilihan sebelumnya; tampilkan pilihan baru untuk memuat ulang.";
+        $("transactionList").innerHTML = `<p class="draft-preserved-note">${note}</p>` + renderTransactionRows(liveRows, false);
+        $("openAddDialog").disabled = true;
+    } else if (!liveRows.length) {
+        $("transactionList").textContent = "Tidak ada transaksi pada periode ini.";
+        $("openAddDialog").disabled = !canEdit;
+    } else {
+        $("transactionList").innerHTML = renderTransactionRows(liveRows, canEdit);
+        $("openAddDialog").disabled = !canEdit;
     }
-    return data;
+    $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid;
+    $("saveDraftButton").disabled = !canEdit || !isDirty();
+    renderSummary();
 }
 
-function rowsOf(teacher) {
-    return Array.isArray(teacher?.items) ? teacher.items : [];
+function renderTransactionRows(rows, canEdit) {
+    return rows.map((row) => {
+        const value = rowValue(row);
+        const actionsAllowed = canEdit && row.source !== "kasbon" && !row.cancelled;
+        const reference = row.reference ? `<span class="transaction-reference">Referensi: ${escapeHtml(row.reference)}</span>` : "";
+        const reason = row.status === "revised" ? `<p class="revision-reason"><strong>Alasan revisi:</strong> ${escapeHtml(row.reason)}</p>` : "";
+        const amount = row.status === "revised"
+            ? `<div class="transaction-amount-comparison"><span>Nominal awal <strong>${money(row.originalAmount)}</strong></span><span>Nominal revisi <strong>${money(row.revisedAmount)}</strong></span></div>`
+            : `<div class="transaction-amount"><span>${row.source === "kasbon" ? "Pengurang" : row.source === "added" ? "Nominal tambahan" : "Nominal estimasi"}</span><strong>${money(value)}</strong></div>`;
+        const actionButtons = actionsAllowed && row.source !== "added"
+            ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}">${row.status === "acc" ? "Batalkan ACC" : "ACC"}</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}">${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button></div>`
+            : "";
+        return `<article class="validation-transaction ${row.source === "kasbon" ? "kasbon-transaction" : ""}"><div class="transaction-main"><div class="transaction-title-line"><h3>${escapeHtml(row.type)}</h3>${statusMarkup(row)}</div><p class="transaction-date">${escapeHtml(row.date || "-")}</p><p class="transaction-description">${escapeHtml(row.description || "Tanpa keterangan")}</p>${reference}${reason}</div><div class="transaction-side">${amount}${actionButtons}</div></article>`;
+    }).join("");
 }
 
-function renderPreview(teacher, period, requestId, requestKey) {
-    if (requestId !== state.previewRequestId || requestKey !== currentPreviewKey()) return;
-    const rows = rowsOf(teacher);
-    const total = Number(teacher.total_estimasi_fee ?? rows.reduce((sum, row) => sum + Number(row.estimasi_fee || 0), 0));
-    $("previewTotal").textContent = currency.format(total);
-    $("previewPeriod").textContent = `${period.label} · ${teacher.tentor || teacher.nama || "Tentor"} (${teacher.tentor_kode || teacher.kode || ""})`;
-    $("previewContainer").innerHTML = rows.length
-        ? `<div class="preview-table-wrap"><table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Referensi</th><th>Keterangan</th><th class="amount">Estimasi</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${escapeHtml(row.tanggal || "-")}</td><td>${escapeHtml(row.jenis_bimbingan || row.tipe_data || "KBM")}</td><td>${escapeHtml(row.kode || row.kbm_kode || "-")}</td><td>${escapeHtml(row.catatan || row.keterangan || row.materi || row.kelompok_belajar || "-")}</td><td class="amount">${currency.format(Number(row.estimasi_fee || 0))}</td></tr>`).join("")}</tbody></table></div>`
-        : '<div class="preview-empty">Belum ada transaksi estimasi untuk tentor dan periode ini.</div>';
-    state.preview = teacher;
-    state.previewKey = requestKey;
-    state.validPreviewRequestId = requestId;
-    $("generateButton").disabled = false;
+function mapBonusType(row) {
+    const raw = row.jenis ?? row.jenis_transaksi ?? row.jenis_kode ?? row.p_jenis;
+    if (TRANSACTION_TYPES[Number(raw)]) return TRANSACTION_TYPES[Number(raw)];
+    const text = String(row.jenis_nama || row.jenis_transaksi_nama || raw || "").toLowerCase();
+    if (text.includes("transport")) return "Transport";
+    if (text.includes("reimburse")) return "Reimbursement";
+    if (text.includes("honorarium")) return "Honorarium";
+    return "Bonus";
 }
 
-async function loadPreview(event) {
+function mapInitialRows(estimateTeacher, bonusRows, totalKasbon) {
+    const rows = [];
+    for (const item of Array.isArray(estimateTeacher?.items) ? estimateTeacher.items : []) {
+        if (String(item.tipe_data || "").toUpperCase() !== "KBM") continue;
+        rows.push({
+            id: `kbm:${item.kode || item.kbm_kode || rows.length}`,
+            source: "kbm",
+            reference: item.kode || item.kbm_kode || "",
+            date: item.tanggal || "",
+            type: "Fee KBM",
+            description: [item.jenis_bimbingan, item.kelompok_belajar, item.materi, item.catatan].filter(Boolean).join(" · "),
+            originalAmount: Number(item.estimasi_fee) || 0,
+            status: "pending",
+            cancelled: false
+        });
+    }
+    for (const item of bonusRows) {
+        rows.push({
+            id: `bonus:${item.kode || item.id || rows.length}`,
+            source: "bonus",
+            reference: item.kode || "",
+            date: item.tanggal || "",
+            type: mapBonusType(item),
+            description: item.catatan || item.keterangan || "",
+            originalAmount: Number(item.nominal) || 0,
+            status: "pending",
+            cancelled: item.batal === true
+        });
+    }
+    if (Number(totalKasbon) > 0) {
+        rows.push({
+            id: "kasbon:period-total",
+            source: "kasbon",
+            reference: "Rekap periode",
+            date: "",
+            type: "Kas bon · total periode",
+            description: "Nilai agregat dari rekap pembayaran; rincian per transaksi tidak tersedia melalui RPC yang ada.",
+            originalAmount: Number(totalKasbon),
+            status: "readonly",
+            cancelled: false
+        });
+    }
+    return rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.type.localeCompare(b.type, "id"));
+}
+
+async function loadValidation(event) {
     if (event) event.preventDefault();
-    const requestId = ++state.previewRequestId;
-    setMessage("");
-    state.preview = null;
-    state.previewKey = "";
-    state.validPreviewRequestId = null;
-    $("generateButton").disabled = true;
-    $("generateResult").hidden = true;
-    $("previewContainer").textContent = "Memuat preview estimasi...";
-    $("previewTotal").textContent = currency.format(0);
-    const teacherCode = $("teacherSelect").value;
-    if (!teacherCode) {
-        $("previewContainer").textContent = "Pilih tentor aktif terlebih dahulu.";
-        return;
-    }
-    const period = selectedPeriod();
-    const requestKey = currentPreviewKey(period, teacherCode);
-    try {
-        const { data, error } = await db.rpc("estimasi_fee_tentor_semua", {
-            p_tanggal_awal: period.start,
-            p_tanggal_akhir: period.end
-        });
-        if (requestId !== state.previewRequestId) return;
-        if (error) throw error;
-        if (requestKey !== currentPreviewKey()) return;
-        const result = parseRpcData(data);
-        const teachers = Array.isArray(result) ? result : Array.isArray(result?.data) ? result.data : [];
-        const selectedTeacher = teachers.find((teacher) => String(teacher.tentor_kode ?? teacher.kode ?? "") === String(teacherCode));
-        if (!selectedTeacher) {
-            $("previewContainer").textContent = "Data tentor terpilih tidak ditemukan pada hasil RPC estimasi.";
-            return;
+    if (isDirty()) {
+        const original = state.loadedSelection;
+        setMessage("Draft masih aktif. Gunakan Reset/Batal sebelum memuat periode atau tentor lain.", "error");
+        if (original) {
+            $("month").value = original.month;
+            $("year").value = original.year;
+            $("teacherSelect").value = original.tentorKode;
         }
-        renderPreview(selectedTeacher, period, requestId, requestKey);
-    } catch (error) {
-        if (requestId !== state.previewRequestId || requestKey !== currentPreviewKey()) return;
-        $("previewContainer").textContent = "Preview estimasi gagal dimuat.";
-        setMessage(error?.message || "Preview estimasi gagal dimuat.", "error");
-    }
-}
-
-function setResultValue(id, value) {
-    $(id).textContent = value == null ? "0" : String(value);
-}
-
-function renderGenerateResult(data, teacher, period) {
-    const result = parseRpcData(data);
-    const payload = Array.isArray(result) ? (result[0] || {}) : (result?.result || result || {});
-    $("generateResultMessage").textContent = `Generate fee ${teacher.nama || teacher.kode} untuk periode ${period.label} selesai.`;
-    setResultValue("resultDeleted", payload.jumlah_dihapus);
-    setResultValue("resultKbm", payload.jumlah_kbm);
-    setResultValue("resultBonus", payload.jumlah_bonus);
-    setResultValue("resultKasbon", payload.jumlah_kasbon);
-    $("resultTotal").textContent = currency.format(Number(payload.total_dibuat) || 0);
-    $("generateResult").hidden = false;
-}
-
-async function generateFee() {
-    const teacherCode = $("teacherSelect").value;
-    const period = selectedPeriod();
-    if (!teacherCode || !state.preview || state.previewKey !== currentPreviewKey() || state.validPreviewRequestId !== state.previewRequestId || state.generating) {
-        setMessage("Tampilkan kembali preview untuk periode dan tentor yang dipilih sebelum generate.", "error");
+        renderTransactions();
         return;
     }
-    const teacher = state.tentors.find((item) => String(item.kode) === String(teacherCode));
-    const confirmed = window.confirm(`Generate fee untuk ${teacher?.nama || teacherCode} periode ${period.label}? Proses ini akan menjalankan RPC generate saldo tentor.`);
-    if (!confirmed) return;
 
-    state.generating = true;
-    $("generateButton").disabled = true;
-    $("generateButton").textContent = "Memproses...";
-    setMessage("");
-    try {
-        const { data, error } = await db.rpc("generate_saldo_tentor_periode", {
-            p_tentor_kode: teacherCode,
-            p_periode: period.start
-        });
-        if (error) throw error;
-        renderGenerateResult(data, teacher, period);
-        setMessage("Generate fee berhasil.", "success");
-    } catch (error) {
-        setMessage(error?.message || "Generate fee gagal diproses.", "error");
-    } finally {
-        state.generating = false;
-        $("generateButton").disabled = state.previewKey !== currentPreviewKey() || state.validPreviewRequestId !== state.previewRequestId;
-        $("generateButton").textContent = "Generate Fee";
+    const requestId = ++state.loadingId;
+    const selection = selectionSnapshot();
+    if (!selection.tentorKode) {
+        setMessage("Pilih tentor aktif terlebih dahulu.", "error");
+        return;
     }
+    setMessage("");
+    state.loadedKey = "";
+    state.rows = [];
+    state.baseline = [];
+    state.periodPaid = false;
+    state.paymentStatusKnown = false;
+    $("periodPaymentStatus").hidden = true;
+    renderSummary();
+    $("transactionList").textContent = "Memuat rincian transaksi, status pembayaran, dan kas bon...";
+    $("loadButton").disabled = true;
+    $("openAddDialog").disabled = true;
+    $("saveDraftButton").disabled = true;
+    try {
+        const [estimateResponse, bonusResponse, paymentResponse] = await Promise.all([
+            db.rpc("estimasi_fee_tentor_semua", { p_tanggal_awal: selection.start, p_tanggal_akhir: selection.end }),
+            db.from("tentor_bonus").select("*").eq("tentor_kode", selection.tentorKode).gte("tanggal", selection.start).lte("tanggal", selection.end).order("tanggal", { ascending: true }),
+            db.rpc("pembayaran_tentor_rekap", { p_periode: selection.start })
+        ]);
+        if (requestId !== state.loadingId || selection.key !== selectionSnapshot().key) return;
+        if (estimateResponse.error) throw estimateResponse.error;
+        if (bonusResponse.error) throw bonusResponse.error;
+        if (paymentResponse.error) throw paymentResponse.error;
+
+        const estimateRows = getRows(estimateResponse.data, "estimasi_fee_tentor_semua");
+        const estimateTeacher = estimateRows.find((row) => String(row.tentor_kode ?? row.kode ?? "") === String(selection.tentorKode));
+        if (!estimateTeacher) throw new Error("Data estimasi tentor terpilih tidak ditemukan.");
+        const paymentRows = getRows(paymentResponse.data, "pembayaran_tentor_rekap");
+        const payment = paymentRows.find((row) => String(row.tentor_kode ?? "") === String(selection.tentorKode));
+        const totalKasbon = Number(payment?.total_kasbon) || 0;
+
+        state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], totalKasbon);
+        state.baseline = cloneRows(state.rows);
+        state.loadedKey = selection.key;
+        state.loadedSelection = { month: $("month").value, year: $("year").value, tentorKode: selection.tentorKode };
+        state.paymentStatusKnown = Boolean(payment);
+        state.periodPaid = payment?.sudah_dibayar === true || payment?.sudah_dibayar === "true";
+        $("previewPeriod").textContent = `${selection.label} · ${estimateTeacher.tentor || estimateTeacher.nama || selection.tentorKode} (${selection.tentorKode})`;
+        $("periodPaymentStatus").hidden = false;
+        $("periodPaymentStatus").className = `period-payment-status ${state.periodPaid ? "paid" : state.paymentStatusKnown ? "unpaid" : "unknown"}`;
+        $("periodPaymentStatus").textContent = state.periodPaid
+            ? "Periode tentor ini sudah dibayar. Validasi, tambahan, revisi, dan simpan dinonaktifkan."
+            : state.paymentStatusKnown
+                ? "Periode belum dibayar. Perubahan validasi hanya berupa draft sementara."
+                : "Status pembayaran tentor tidak ditemukan; tindakan validasi dinonaktifkan.";
+        renderTransactions();
+    } catch (error) {
+        if (requestId !== state.loadingId) return;
+        state.loadedKey = "";
+        $("transactionList").textContent = "Data transaksi gagal dimuat.";
+        setMessage(error?.message || "Validasi fee gagal dimuat.", "error");
+    } finally {
+        if (requestId === state.loadingId) $("loadButton").disabled = false;
+    }
+}
+
+function applyAcc(row) {
+    if (row.status === "acc") row.status = "pending";
+    else {
+        row.status = "acc";
+        delete row.revisedAmount;
+        delete row.reason;
+    }
+    renderTransactions();
+}
+
+function openRevision(row) {
+    state.revisionTarget = row;
+    $("revisionOriginal").textContent = money(row.originalAmount);
+    $("revisionAmount").value = digitsFormat.format(row.status === "revised" ? row.revisedAmount : row.originalAmount);
+    $("revisionReason").value = row.status === "revised" ? row.reason : "";
+    $("revisionDialog").showModal();
+}
+
+function parseAmount(value) {
+    const digits = String(value || "").replace(/\D/g, "");
+    const amount = Number(digits);
+    return Number.isSafeInteger(amount) && amount > 0 ? amount : NaN;
+}
+
+function resetDraft() {
+    if (!state.loadedKey || state.periodPaid) return;
+    if (!window.confirm("Batalkan semua ACC, revisi, dan transaksi tambahan pada draft ini?")) return;
+    state.rows = cloneRows(state.baseline);
+    setMessage("Semua perubahan draft dibatalkan.", "success");
+    renderTransactions();
+}
+
+function saveDraft() {
+    if (!isCurrentViewEditable() || !isDirty()) return;
+    setMessage("Backend RPC validasi atomik belum tersedia. Draft belum dikirim atau disimpan ke database.", "error");
+}
+
+function openAddDialog() {
+    if (!isCurrentViewEditable()) return;
+    const period = selectedPeriod();
+    $("addDate").min = period.start;
+    $("addDate").max = period.end;
+    $("addDate").value = period.start;
+    $("addForm").reset();
+    $("addDate").value = period.start;
+    $("addDialog").showModal();
+}
+
+function closeDialog(id) {
+    const dialog = $(id);
+    if (dialog?.open) dialog.close();
+}
+
+function handleTransactionActions(event) {
+    const button = event.target.closest("button[data-action][data-row-id]");
+    if (!button || !isCurrentViewEditable()) return;
+    const row = state.rows.find((item) => item.id === button.dataset.rowId);
+    if (!row || row.source === "kasbon" || row.cancelled) return;
+    if (button.dataset.action === "acc") applyAcc(row);
+    if (button.dataset.action === "revise") openRevision(row);
+}
+
+function invalidatePendingLoad() {
+    state.loadingId += 1;
+    $("loadButton").disabled = false;
+    if (state.loadedKey && state.loadedKey !== selectionSnapshot().key) {
+        setMessage(isDirty()
+            ? "Filter berubah. Draft tetap berada di halaman; reset draft sebelum memuat pilihan lain."
+            : "Filter berubah. Tampilkan pilihan baru untuk memuat data periode dan tentor tersebut.", isDirty() ? "error" : "");
+    }
+    renderTransactions();
 }
 
 async function initialize() {
@@ -180,7 +376,6 @@ async function initialize() {
     const now = new Date();
     $("month").value = String(now.getMonth() + 1);
     $("year").value = String(now.getFullYear());
-
     const { data: tentors, error: tentorError } = await db.from("master_tentor").select("kode,nama,aktif").eq("aktif", true).order("nama", { ascending: true });
     if (tentorError) throw tentorError;
     state.tentors = tentors || [];
@@ -188,15 +383,64 @@ async function initialize() {
         ? '<option value="">Pilih tentor aktif</option>' + state.tentors.map((teacher) => `<option value="${escapeHtml(teacher.kode)}">${escapeHtml(teacher.nama || teacher.kode)} (${escapeHtml(teacher.kode)})</option>`).join("")
         : '<option value="">Tidak ada tentor aktif</option>';
     $("teacherSelect").disabled = !state.tentors.length;
-    $("generateContent").hidden = false;
+    document.body.hidden = false;
+    $("validationContent").hidden = false;
     $("loadingState").hidden = true;
 
-    $("generateFilterForm").addEventListener("submit", (event) => { void loadPreview(event); });
-    $("generateButton").addEventListener("click", () => { void generateFee(); });
-    [$("month"), $("year"), $("teacherSelect")].forEach((field) => field.addEventListener("change", invalidatePreview));
+    $("validationFilterForm").addEventListener("submit", (event) => { void loadValidation(event); });
+    $("transactionList").addEventListener("click", handleTransactionActions);
+    $("openAddDialog").addEventListener("click", openAddDialog);
+    $("resetDraftButton").addEventListener("click", resetDraft);
+    $("saveDraftButton").addEventListener("click", saveDraft);
+    [$("month"), $("year"), $("teacherSelect")].forEach((field) => field.addEventListener("change", invalidatePendingLoad));
+
+    $("revisionForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const row = state.revisionTarget;
+        const amount = parseAmount($("revisionAmount").value);
+        const reason = $("revisionReason").value.trim();
+        if (!row || !isCurrentViewEditable()) return;
+        if (!Number.isSafeInteger(amount)) { setMessage("Nominal revisi harus lebih besar dari Rp 0.", "error"); return; }
+        if (!reason) { setMessage("Alasan revisi wajib diisi.", "error"); return; }
+        row.status = "revised";
+        row.revisedAmount = amount;
+        row.reason = reason;
+        closeDialog("revisionDialog");
+        setMessage("");
+        renderTransactions();
+    });
+    $("addForm").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const period = selectedPeriod();
+        const date = $("addDate").value;
+        const amount = parseAmount($("addAmount").value);
+        if (!isCurrentViewEditable()) return;
+        if (!date || date < period.start || date > period.end) { setMessage("Tanggal tambahan harus berada dalam periode yang dipilih.", "error"); return; }
+        if (!Number.isSafeInteger(amount)) { setMessage("Nominal tambahan harus lebih besar dari Rp 0.", "error"); return; }
+        const type = Number($("addType").value) === 2 ? "Transport" : "Bonus";
+        state.rows.push({
+            id: `added:${Date.now()}:${state.rows.length}`,
+            source: "added",
+            reference: "Draft baru",
+            date,
+            type,
+            description: $("addNote").value.trim(),
+            originalAmount: amount,
+            status: "added",
+            cancelled: false
+        });
+        closeDialog("addDialog");
+        $("addForm").reset();
+        setMessage("");
+        renderTransactions();
+    });
+    $("revisionAmount").addEventListener("input", (event) => { event.target.value = digitsFormat.format(Number(event.target.value.replace(/\D/g, "")) || 0); });
+    $("addAmount").addEventListener("input", (event) => { event.target.value = digitsFormat.format(Number(event.target.value.replace(/\D/g, "")) || 0); });
+    document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => closeDialog(button.dataset.closeDialog)));
 }
 
 initialize().catch((error) => {
+    document.body.hidden = false;
     $("loadingState").hidden = true;
-    setMessage(error?.message || "Halaman Generate Fee Tentor gagal dimuat.", "error");
+    setMessage(error?.message || "Halaman Validasi Fee Tentor gagal dimuat.", "error");
 });
