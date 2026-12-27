@@ -32,11 +32,14 @@
       <form id="filterForm" class="period-form">
         <div class="period-field"><label for="month">Bulan</label><select id="month" required></select></div>
         <div class="period-field"><label for="year">Tahun</label><input id="year" type="number" min="2000" max="2100" required></div>
-        <button class="primary-button" type="submit">Tampilkan</button>
+        <div class="period-actions">
+          <button class="primary-button" type="submit">Tampilkan</button>
+          <button class="secondary-button" id="resetPeriod" type="button">Reset</button>
+        </div>
       </form>
     </section>
     <section class="input-card estimasi-results">
-      <div class="results-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="periodLabel" class="section-subtitle"></p></div><div class="grand-total"><span>Total estimasi periode</span><strong id="grandTotal">Rp 0</strong></div></div>
+      <div class="results-heading"><div><h2 class="section-title">Hasil laporan</h2><p id="periodLabel" class="section-subtitle"></p></div><div class="results-actions"><div class="grand-total"><span>Total estimasi periode</span><strong id="grandTotal">Rp 0</strong></div><button class="primary-button owner-print-button" id="printReport" type="button" hidden>Cetak Laporan</button></div></div>
       <div id="reportContainer" class="report-container" role="status">Memuat laporan...</div>
     </section>
     <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>

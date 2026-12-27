@@ -18,11 +18,8 @@ const supabaseClient =
 const filterForm =
     document.getElementById("filterForm");
 
-const tanggalAwalInput =
-    document.getElementById("tanggalAwal");
-
-const tanggalAkhirInput =
-    document.getElementById("tanggalAkhir");
+const monthInput = document.getElementById("month");
+const yearInput = document.getElementById("year");
 
 const resetFilterButton =
     document.getElementById("resetFilter");
@@ -148,49 +145,22 @@ function formatDateTime(value) {
 // =========================================================
 
 function setDefaultRange() {
+    const names = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    monthInput.innerHTML = names.map((name, index) => `<option value="${index + 1}">${name}</option>`).join("");
+    const now = new Date();
+    monthInput.value = String(now.getMonth() + 1);
+    yearInput.value = String(now.getFullYear());
+}
 
-    const now =
-        new Date();
-
-    const firstDay =
-        new Date(
-            now.getFullYear(),
-            now.getMonth(),
-            1
-        );
-
-    const lastDay =
-        new Date(
-            now.getFullYear(),
-            now.getMonth() + 1,
-            0
-        );
-
-
-    function formatInputDate(date) {
-
-        const year =
-            date.getFullYear();
-
-        const month =
-            String(
-                date.getMonth() + 1
-            ).padStart(2, "0");
-
-        const day =
-            String(
-                date.getDate()
-            ).padStart(2, "0");
-
-        return `${year}-${month}-${day}`;
-    }
-
-
-    tanggalAwalInput.value =
-        formatInputDate(firstDay);
-
-    tanggalAkhirInput.value =
-        formatInputDate(lastDay);
+function getSelectedRange() {
+    const month = Number(monthInput.value);
+    const year = Number(yearInput.value);
+    const lastDay = new Date(year, month, 0).getDate();
+    const monthPart = String(month).padStart(2, "0");
+    return {
+        start: `${year}-${monthPart}-01`,
+        end: `${year}-${monthPart}-${String(lastDay).padStart(2, "0")}`
+    };
 }
 
 
@@ -829,11 +799,7 @@ async function openDetail(
     tentorNama
 ) {
 
-    const startDate =
-        tanggalAwalInput.value;
-
-    const endDate =
-        tanggalAkhirInput.value;
+    const { start: startDate, end: endDate } = getSelectedRange();
 
 
     modalTitle.textContent =
@@ -1103,11 +1069,7 @@ function updatePeriodeLabel(
 
 async function loadReport() {
 
-    const startDate =
-        tanggalAwalInput.value;
-
-    const endDate =
-        tanggalAkhirInput.value;
+    const { start: startDate, end: endDate } = getSelectedRange();
 
 
     if (!startDate || !endDate) {

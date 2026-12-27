@@ -251,6 +251,24 @@ a {
     gap: 18px;
 }
 
+.filter-card #filterForm { display: grid; gap: 0; }
+.filter-card .filter-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(150px, 220px));
+    gap: 12px;
+    margin-top: 20px;
+}
+.filter-card .filter-actions button {
+    min-height: 46px;
+    padding: 11px 20px;
+    font-size: 14px;
+}
+.filter-card .secondary-btn {
+    border: 1px solid var(--line);
+}
+.field select,
+.field input[type="number"] { min-height: 46px; }
+
 .field {
     display: flex;
 
@@ -1127,6 +1145,8 @@ td.fee-cell {
         grid-template-columns: 1fr;
     }
 
+    .filter-card .filter-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
     .page-heading h1 {
         font-size: 24px;
     }
@@ -1193,6 +1213,11 @@ td.fee-cell {
             calc(92vh - 80px);
     }
 
+}
+
+@media (max-width: 420px) {
+    .filter-card .filter-actions { grid-template-columns: 1fr; }
+    .filter-card .filter-actions button { width: 100%; }
 }
 
 @media (max-width: 520px) {

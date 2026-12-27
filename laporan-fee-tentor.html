@@ -69,32 +69,12 @@
                 <div class="filter-grid">
 
                     <div class="field">
-
-                        <label for="tanggalAwal">
-                            Tanggal Awal
-                        </label>
-
-                        <input
-                            type="date"
-                            id="tanggalAwal"
-                            required
-                        >
-
+                        <label for="month">Bulan</label>
+                        <select id="month" required></select>
                     </div>
-
-
                     <div class="field">
-
-                        <label for="tanggalAkhir">
-                            Tanggal Akhir
-                        </label>
-
-                        <input
-                            type="date"
-                            id="tanggalAkhir"
-                            required
-                        >
-
+                        <label for="year">Tahun</label>
+                        <input type="number" id="year" min="2000" max="2100" required>
                     </div>
 
                 </div>
@@ -106,7 +86,7 @@
                         type="submit"
                         class="primary-btn"
                     >
-                        Tampilkan Laporan
+                        Tampilkan
                     </button>
 
                     <button
