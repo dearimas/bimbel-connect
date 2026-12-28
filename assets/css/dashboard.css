@@ -226,6 +226,35 @@
             text-overflow: ellipsis;
         }
 
+        .profile-grade {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-top: 7px;
+            color: #66521e;
+            font-size: 13px;
+            font-weight: 700;
+            flex-wrap: wrap;
+        }
+
+        .profile-grade[hidden] { display: none; }
+        .profile-grade-label { white-space: nowrap; }
+        .profile-grade-stars {
+            display: inline-flex;
+            gap: 2px;
+            color: #d6a82e;
+            font-size: 17px;
+            line-height: 1;
+            letter-spacing: .3px;
+            text-shadow: 0 1px 1px rgba(93, 65, 0, .12);
+        }
+        .profile-grade-stars .half-star {
+            background: linear-gradient(90deg, #d6a82e 50%, rgba(214,168,46,.3) 50%);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+
         /* =========================
            CONTENT
         ========================= */

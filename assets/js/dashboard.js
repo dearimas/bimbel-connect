@@ -321,6 +321,44 @@
                     document.getElementById("menuGrid");
 
                 const currentLevel = Number(staff.level);
+                const gradeElement = document.getElementById("staffGrade");
+                gradeElement.hidden = true;
+                gradeElement.replaceChildren();
+                if (currentLevel !== 4 && staff.kode) {
+                    const { data: teacher, error: gradeError } = await supabaseClient
+                        .from("master_tentor")
+                        .select("grade_fee")
+                        .eq("kode", staff.kode)
+                        .maybeSingle();
+                    if (gradeError) {
+                        console.warn("Grade tentor tidak dapat dimuat:", gradeError);
+                    } else {
+                        const grade = String(teacher?.grade_fee || "").trim().toUpperCase();
+                        const starsByGrade = { A: 5, "B+": 4.5, B: 4, "C+": 3.5, C: 3, D: 2 };
+                        const stars = starsByGrade[grade];
+                        if (stars) {
+                            const label = document.createElement("span");
+                            label.className = "profile-grade-label";
+                            label.textContent = `Grade ${grade}`;
+                            const rating = document.createElement("span");
+                            rating.className = "profile-grade-stars";
+                            rating.setAttribute("aria-label", `${stars} dari 5 bintang`);
+                            for (let index = 0; index < Math.floor(stars); index += 1) {
+                                const star = document.createElement("span");
+                                star.textContent = "★";
+                                rating.append(star);
+                            }
+                            if (stars % 1) {
+                                const halfStar = document.createElement("span");
+                                halfStar.className = "half-star";
+                                halfStar.textContent = "★";
+                                rating.append(halfStar);
+                            }
+                            gradeElement.append(label, rating);
+                            gradeElement.hidden = false;
+                        }
+                    }
+                }
                 menuGrid.querySelectorAll(".menu-card[data-access-level]").forEach((menu) => {
                     const requiredLevel = Number(menu.dataset.accessLevel);
                     const isHierarchicalLevel = [2, 3, 4].includes(currentLevel);
