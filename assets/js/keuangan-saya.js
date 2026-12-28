@@ -273,6 +273,17 @@ function renderPayment(payment) {
         "tanggal"
     ]));
     $("paymentAmount").textContent = formatMoney(payment.nominal_transfer);
+    const method = String(payment.metode_pembayaran || "").toLowerCase();
+    $("paymentMethod").textContent = method ? method.toUpperCase() : "Tidak tercatat";
+    const isTransfer = method === "transfer";
+    $("paymentBankRow").hidden = !isTransfer;
+    $("paymentAccountRow").hidden = !isTransfer;
+    $("paymentAccountNameRow").hidden = !isTransfer;
+    if (isTransfer) {
+        $("paymentBank").textContent = firstValue(payment, ["bank_rekening"]) ?? "—";
+        $("paymentAccount").textContent = firstValue(payment, ["no_rekening"]) ?? "—";
+        $("paymentAccountName").textContent = firstValue(payment, ["nama_rekening"]) ?? "—";
+    }
 }
 
 function transactionCategory(transaction) {

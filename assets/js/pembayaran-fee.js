@@ -53,7 +53,25 @@ function normalizeRow(row) {
         tanggal_bayar: row.tanggal_bayar || null,
         nominal_transfer_tersimpan: row.nominal_transfer_tersimpan == null
             ? null
-            : Number(row.nominal_transfer_tersimpan) || 0
+            : Number(row.nominal_transfer_tersimpan) || 0,
+        metode_pembayaran: row.metode_pembayaran || null,
+        no_rekening: row.no_rekening || null,
+        bank_rekening: row.bank_rekening || null,
+        nama_rekening: row.nama_rekening || null,
+        rekening_default: row.rekening_default || {},
+        jumlah_kbm: Number(row.jumlah_kbm) || 0,
+        total_fee_kbm: row.total_fee_kbm == null ? null : Number(row.total_fee_kbm) || 0,
+        jumlah_transport: Number(row.jumlah_transport) || 0,
+        total_transport: row.total_transport == null ? null : Number(row.total_transport) || 0,
+        jumlah_bonus: Number(row.jumlah_bonus) || 0,
+        total_bonus: row.total_bonus == null ? null : Number(row.total_bonus) || 0,
+        jumlah_reimbursement: Number(row.jumlah_reimbursement) || 0,
+        total_reimbursement: row.total_reimbursement == null ? null : Number(row.total_reimbursement) || 0,
+        jumlah_honorarium: Number(row.jumlah_honorarium) || 0,
+        total_honorarium: row.total_honorarium == null ? null : Number(row.total_honorarium) || 0,
+        jumlah_kompensasi: Number(row.jumlah_kompensasi) || 0,
+        total_kompensasi: row.total_kompensasi == null ? null : Number(row.total_kompensasi) || 0,
+        rincian_lainnya: Array.isArray(row.rincian_lainnya) ? row.rincian_lainnya : []
     };
 }
 
@@ -73,10 +91,8 @@ function renderRows() {
     const hasRows = rows.length > 0;
     $("listState").hidden = hasRows;
     $("listState").textContent = hasRows ? "" : "Belum ada data tentor untuk periode ini.";
-    $("desktopTableWrap").hidden = !hasRows;
     $("feeCards").hidden = !hasRows;
     if (!hasRows) {
-        $("feeTableBody").innerHTML = "";
         $("feeCards").innerHTML = "";
         return;
     }
@@ -97,6 +113,17 @@ function renderRows() {
         <div class="fee-card-status fee-status">${paymentStatusMarkup(row)}</div>
         ${row.sudah_dibayar ? "" : `<button class="primary-button fee-pay-button" type="button" data-pay-code="${escapeHtml(row.tentor_kode)}">Bayar</button>`}
     </article>`).join("");
+}
+
+function renderDetailedFeeCards() {
+    const detailRow = (count, label, total, deduction = false) => `<div><dt>${escapeHtml(label)}${count == null ? "" : ` (${Number(count) || 0})`}</dt><dd>${total == null ? "Rincian belum tersedia" : `${deduction && Number(total) > 0 ? "-" : ""}${formatMoney(Math.abs(Number(total)))}`}</dd></div>`;
+    $("feeCards").innerHTML = state.rows.map((row) => {
+        const otherRows = (row.rincian_lainnya || []).map((item) => detailRow(item.jumlah, item.label || item.jenis_nama || "Hak lainnya", item.total)).join("");
+        const paidDetail = row.sudah_dibayar
+            ? `<div class="fee-card-payment"><strong>SUDAH DIBAYAR</strong><p>Tanggal: ${escapeHtml(formatDate(row.tanggal_bayar))}</p><p>Metode: ${escapeHtml((row.metode_pembayaran || "Tidak tersedia").toUpperCase())}</p><p>Nominal dibayarkan: ${formatMoney(transferForRow(row))}</p>${row.metode_pembayaran === "transfer" ? `<p class="payment-account">${escapeHtml(row.bank_rekening || "Bank tidak tersedia")} · ${escapeHtml(row.no_rekening || "Nomor rekening tidak tersedia")} · a.n. ${escapeHtml(row.nama_rekening || "Nama pemilik tidak tersedia")}</p>` : ""}</div>`
+            : '<div class="fee-card-payment"><strong>BELUM DIBAYAR</strong></div>';
+        return `<article class="fee-card"><h3>${escapeHtml(row.tentor_nama)} <span class="cell-secondary">(${escapeHtml(row.tentor_kode || "â€”")})</span></h3><p class="fee-card-period">Periode: ${escapeHtml(formatPeriod(state.period))}</p><dl class="fee-card-details">${detailRow(row.jumlah_kbm, "Fee KBM", row.total_fee_kbm)}${detailRow(row.jumlah_transport, "Transport", row.total_transport)}${detailRow(row.jumlah_bonus, "Bonus", row.total_bonus)}${detailRow(row.jumlah_reimbursement, "Reimbursement", row.total_reimbursement)}${detailRow(row.jumlah_honorarium, "Honorarium", row.total_honorarium)}${detailRow(row.jumlah_kompensasi, "Kompensasi Jam Kosong", row.total_kompensasi)}${otherRows}${detailRow(null, "Total hak", row.total_hak)}${detailRow(null, "Kas bon", row.total_kasbon, true)}<div class="fee-card-total"><dt>TOTAL BAYAR</dt><dd>${formatMoney(transferForRow(row))}</dd></div></dl>${paidDetail}${row.sudah_dibayar ? "" : `<button class="primary-button fee-pay-button" type="button" data-pay-code="${escapeHtml(row.tentor_kode)}">Bayar</button>`}</article>`;
+    }).join("");
 }
 
 function updateSummary() {
@@ -130,6 +157,7 @@ async function loadRekap(period) {
         state.rows = getRows(data).map(normalizeRow);
         updateSummary();
         renderRows();
+        renderDetailedFeeCards();
         return true;
     } catch (error) {
         if (requestId !== state.loadingId) return;
@@ -154,6 +182,12 @@ function openPaymentDialog(tentorKode) {
     state.paymentTarget = row;
     $("paymentForm").reset();
     $("paymentDate").value = todayJakarta();
+    $("paymentMethod").value = "";
+    $("paymentAmount").value = formatMoney(row.nominal_transfer);
+    $("paymentAccountNumber").value = row.rekening_default.no_rekening || "";
+    $("paymentBank").value = row.rekening_default.bank_rekening || "";
+    $("paymentAccountName").value = row.rekening_default.nama_rekening || "";
+    updateTransferFields();
     $("paymentSummary").innerHTML = `
         <div><span>Nama tentor</span><strong>${escapeHtml(row.tentor_nama)}</strong></div>
         <div><span>Periode</span><strong>${escapeHtml(formatPeriod(state.period))}</strong></div>
@@ -168,9 +202,14 @@ async function submitPayment(event) {
     event.preventDefault();
     const row = state.paymentTarget;
     const tanggalBayar = $("paymentDate").value;
+    const metode = $("paymentMethod").value;
     if (!row || row.sudah_dibayar || state.saving) return;
-    if (!tanggalBayar) {
-        $("paymentMessage").textContent = "Tanggal pembayaran wajib diisi.";
+    if (!tanggalBayar || !["tunai", "transfer"].includes(metode)) {
+        $("paymentMessage").textContent = "Tanggal dan metode pembayaran wajib dipilih.";
+        return;
+    }
+    if (metode === "transfer" && ["paymentAccountNumber", "paymentBank", "paymentAccountName"].some((id) => !$(id).value.trim())) {
+        $("paymentMessage").textContent = "Nomor rekening, nama bank, dan atas nama wajib diisi untuk transfer.";
         return;
     }
 
@@ -185,6 +224,10 @@ async function submitPayment(event) {
             p_tentor_kode: row.tentor_kode,
             p_periode: state.period,
             p_tanggal_bayar: tanggalBayar,
+            p_metode_pembayaran: metode,
+            p_no_rekening: metode === "transfer" ? $("paymentAccountNumber").value.trim() : null,
+            p_bank_rekening: metode === "transfer" ? $("paymentBank").value.trim() : null,
+            p_nama_rekening: metode === "transfer" ? $("paymentAccountName").value.trim() : null,
             p_catatan: $("paymentNote").value.trim() || null
         });
         if (error) throw error;
@@ -218,9 +261,16 @@ function bindEvents() {
         if (button) openPaymentDialog(button.dataset.payCode);
     });
     $("paymentForm").addEventListener("submit", submitPayment);
+    $("paymentMethod").addEventListener("change", updateTransferFields);
     $("paymentDialog").addEventListener("cancel", (event) => { if (state.saving) event.preventDefault(); });
     $("cancelPaymentButton").addEventListener("click", () => $("paymentDialog").close());
     $("closePaymentDialog").addEventListener("click", () => $("paymentDialog").close());
+}
+
+function updateTransferFields() {
+    const isTransfer = $("paymentMethod").value === "transfer";
+    $("transferAccountFields").hidden = !isTransfer;
+    ["paymentAccountNumber", "paymentBank", "paymentAccountName"].forEach((id) => { $(id).required = isTransfer; });
 }
 
 async function initialize() {

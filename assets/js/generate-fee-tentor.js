@@ -174,13 +174,14 @@ function mapBonusType(row) {
 function mapInitialRows(estimateTeacher, bonusRows, totalKasbon) {
     const rows = [];
     for (const item of Array.isArray(estimateTeacher?.items) ? estimateTeacher.items : []) {
-        if (String(item.tipe_data || "").toUpperCase() !== "KBM") continue;
+        const itemType = String(item.tipe_data || "").toUpperCase();
+        if (!["KBM", "KOMPENSASI_JAM_KOSONG"].includes(itemType)) continue;
         rows.push({
             id: `kbm:${item.kode || item.kbm_kode || rows.length}`,
             source: "kbm",
             reference: item.kode || item.kbm_kode || "",
             date: item.tanggal || "",
-            type: "Fee KBM",
+            type: itemType === "KOMPENSASI_JAM_KOSONG" ? "Kompensasi Jam Kosong" : "Fee KBM",
             description: [item.jenis_bimbingan, item.kelompok_belajar, item.materi, item.catatan].filter(Boolean).join(" · "),
             originalAmount: Number(item.estimasi_fee) || 0,
             status: "pending",

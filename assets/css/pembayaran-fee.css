@@ -4,24 +4,31 @@
 .fee-period-form { display: flex; align-items: end; gap: 12px; }
 .fee-period-form .form-field { width: min(100%, 320px); }
 .fee-period-form .primary-button { min-width: 140px; }
-.fee-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
-.fee-summary .summary-card { min-width: 0; border-top: 3px solid var(--bc-pink); }
-.fee-summary .summary-card:nth-child(2) { border-top-color: var(--bc-yellow); }
-.fee-summary .summary-card:nth-child(3) { border-top-color: var(--bc-green); }
-.fee-summary .summary-card strong { color: var(--bc-text); }
 .fee-list-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .fee-list-heading h2 { margin: 0; color: var(--bc-text); font-size: 18px; }
 .fee-list-heading p { margin: 5px 0 0; color: var(--bc-muted); font-size: 13px; }
-.fee-table-wrap { overflow-x: auto; }
+.fee-table-wrap { display: none !important; overflow-x: auto; }
 .fee-table { min-width: 920px; }
 .fee-table th, .fee-table td { vertical-align: middle; }
 .fee-table .currency-cell { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .fee-status { display: inline-flex; flex-direction: column; align-items: start; gap: 4px; }
 .fee-status .status-pill { font-size: 11px; }
 .fee-status small { color: var(--bc-muted); font-size: 11px; }
-.fee-cards { display: grid; gap: 12px; }
+.fee-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 14px; }
 .fee-card { min-width: 0; padding: 15px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius); background: #fff; box-shadow: var(--bc-shadow); }
 .fee-card h3 { margin: 0; color: var(--bc-text); font-size: 15px; overflow-wrap: anywhere; }
+.fee-card-period { margin: 5px 0 12px; color: var(--bc-muted); font-size: 12px; }
+.fee-card-details { display: grid; gap: 7px; margin: 0; }
+.fee-card-details div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.fee-card-details dt { color: var(--bc-muted); }
+.fee-card-details dd { margin: 0; text-align: right; font-weight: 650; font-variant-numeric: tabular-nums; }
+.fee-card-details .fee-card-total { padding-top: 9px; margin-top: 3px; border-top: 1px solid var(--bc-border); font-size: 14px; }
+.fee-card-payment { display: grid; gap: 4px; margin: 12px 0; padding: 10px 12px; border-radius: 10px; background: #f4f8f4; font-size: 12px; }
+.fee-card-payment span { color: var(--bc-muted); }
+.fee-card-payment p { margin: 0; }
+.fee-card-payment .payment-account { overflow-wrap: anywhere; }
+.transfer-account-fields { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--bc-border); border-radius: 12px; }
+.transfer-account-fields[hidden] { display: none; }
 .fee-card dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 13px 0; font-size: 13px; }
 .fee-card dt { color: var(--bc-muted); }
 .fee-card dd { margin: 0; color: var(--bc-text); text-align: right; font-weight: 650; overflow-wrap: anywhere; }
@@ -35,9 +42,6 @@
 .fee-dialog { width: min(100% - 24px, 520px); }
 @media (max-width: 760px) {
     .fee-content { padding-inline: 14px; }
-    .fee-summary { grid-template-columns: 1fr; gap: 9px; }
-    .fee-summary .summary-card { padding: 13px 15px; }
-    .fee-table-wrap { display: none !important; }
     .fee-cards:not([hidden]) { display: grid; }
     .fee-period-form { align-items: stretch; flex-direction: column; }
     .fee-period-form .form-field, .fee-period-form .primary-button { width: 100%; }

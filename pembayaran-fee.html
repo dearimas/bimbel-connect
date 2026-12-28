@@ -39,7 +39,7 @@
             </form>
         </section>
 
-        <section class="fee-summary" aria-label="Ringkasan periode">
+        <section class="fee-summary" aria-label="Ringkasan periode" hidden>
             <article class="summary-card"><span>Total hak fee</span><strong id="totalHak">Rp0</strong></article>
             <article class="summary-card"><span>Total kas bon</span><strong id="totalKasbon">Rp0</strong></article>
             <article class="summary-card"><span>Total transfer</span><strong id="totalTransfer">Rp0</strong></article>
@@ -48,13 +48,8 @@
         <section class="card fee-list-card" aria-labelledby="feeListTitle">
             <div class="fee-list-heading"><div><h2 id="feeListTitle">Daftar Pembayaran Tentor</h2><p id="periodLabel">Pilih periode untuk melihat rekap.</p></div></div>
             <div id="listState" class="list-state" role="status" aria-live="polite">Pilih periode lalu tekan Tampilkan.</div>
-            <div class="desktop-table-wrap fee-table-wrap" id="desktopTableWrap" hidden>
-                <table class="kbm-table fee-table">
-                    <thead><tr><th>Nama tentor</th><th>Kode tentor</th><th>Total hak</th><th>Total kas bon</th><th>Nominal transfer</th><th>Status pembayaran</th><th>Aksi</th></tr></thead>
-                    <tbody id="feeTableBody"></tbody>
-                </table>
-            </div>
             <div class="fee-cards" id="feeCards" hidden></div>
+            <div class="desktop-table-wrap fee-table-wrap" id="desktopTableWrap" hidden><table class="kbm-table fee-table"><thead><tr><th>Nama tentor</th><th>Kode tentor</th><th>Total hak</th><th>Total kas bon</th><th>Nominal transfer</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="feeTableBody"></tbody></table></div>
         </section>
     </main>
 
@@ -62,7 +57,14 @@
         <form id="paymentForm" class="fee-confirm-form">
             <div class="dialog-header"><div><span class="dialog-eyebrow">Konfirmasi transaksi</span><h2 id="paymentDialogTitle">Bayar Fee Tentor</h2></div><button class="icon-button" id="closePaymentDialog" type="button" aria-label="Tutup">×</button></div>
             <div class="fee-confirm-summary" id="paymentSummary"></div>
+            <label class="form-field" for="paymentMethod">Metode pembayaran<select id="paymentMethod" required><option value="">Pilih metode</option><option value="tunai">Tunai</option><option value="transfer">Transfer</option></select></label>
             <label class="form-field" for="paymentDate">Tanggal pembayaran<input id="paymentDate" type="date" required></label>
+            <label class="form-field" for="paymentAmount">Nominal dibayarkan<input id="paymentAmount" inputmode="numeric" readonly aria-readonly="true"></label>
+            <div id="transferAccountFields" class="transfer-account-fields" hidden>
+                <label class="form-field" for="paymentAccountNumber">Nomor rekening<input id="paymentAccountNumber" maxlength="100" autocomplete="off"></label>
+                <label class="form-field" for="paymentBank">Nama bank<input id="paymentBank" maxlength="100" autocomplete="off"></label>
+                <label class="form-field" for="paymentAccountName">Atas nama<input id="paymentAccountName" maxlength="150" autocomplete="off"></label>
+            </div>
             <label class="form-field" for="paymentNote">Catatan (opsional)<textarea id="paymentNote" rows="3" maxlength="1000" placeholder="Catatan pembayaran"></textarea></label>
             <div id="paymentMessage" class="form-message" role="alert"></div>
             <div class="dialog-actions"><button class="secondary-button" id="cancelPaymentButton" type="button">Batal</button><button class="primary-button" id="confirmPaymentButton" type="submit">Konfirmasi Bayar</button></div>
