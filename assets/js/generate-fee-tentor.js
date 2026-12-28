@@ -85,7 +85,7 @@ function cloneRows(rows) {
 
 function rowValue(row) {
     if (row.source === "kasbon") return -Math.abs(Number(row.status === "revised" ? row.revisedAmount : row.originalAmount) || 0);
-    if (row.status === "revised") return Number(row.revisedAmount) || 0;
+    if (Number(row.revisedAmount) > 0) return Number(row.revisedAmount);
     return Number(row.originalAmount) || 0;
 }
 
@@ -139,23 +139,23 @@ function renderTransactions() {
     $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid;
     const hasPending = state.rows.some((row) => !row.cancelled && row.status === "pending");
     $("saveDraftButton").disabled = !canEdit || !isDirty() || hasPending;
-    const pendingBulk = state.rows.some((row) => !row.cancelled && row.source !== "added" && row.status === "pending");
-    $("approveAllButton").disabled = !canEdit || !pendingBulk;
-    $("rejectAllButton").disabled = !canEdit || !pendingBulk;
+    $("approveAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "rejected"]).length === 0;
+    $("rejectAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "acc", "revised"]).length === 0;
     renderSummary();
 }
 
 function renderTransactionRows(rows, canEdit) {
     return rows.map((row) => {
         const value = rowValue(row);
-        const actionsAllowed = canEdit && !row.cancelled;
+        const actionsAllowed = canEdit && !row.cancelled && row.source !== "kasbon";
         const reference = row.reference ? `<span class="transaction-reference">Referensi: ${escapeHtml(row.reference)}</span>` : "";
-        const reason = ["revised", "rejected"].includes(row.status) ? `<p class="revision-reason"><strong>Alasan ${row.status === "revised" ? "revisi" : "penolakan"}:</strong> ${escapeHtml(row.reason)}</p>` : "";
-        const amount = row.status === "revised"
+        const reason = [row.status === "revised" && row.reason ? `<p class="revision-reason"><strong>Alasan revisi:</strong> ${escapeHtml(row.reason)}</p>` : "", row.status === "rejected" && row.rejectionReason ? `<p class="revision-reason"><strong>Alasan penolakan:</strong> ${escapeHtml(row.rejectionReason)}</p>` : ""].join("");
+        const hasRevision = Number(row.revisedAmount) > 0;
+        const amount = hasRevision && ["revised", "rejected", "acc"].includes(row.status)
             ? `<div class="transaction-amount-comparison"><span>Nominal awal <strong>${money(row.originalAmount)}</strong></span><span>Nominal revisi <strong>${money(row.revisedAmount)}</strong></span></div>`
             : `<div class="transaction-amount"><span>${row.source === "kasbon" ? "Pengurang" : row.source === "added" ? "Nominal tambahan" : "Nominal estimasi"}</span><strong>${money(value)}</strong></div>`;
         const actionButtons = actionsAllowed
-            ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}">ACC</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}">${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button><button type="button" class="small-action reject-action" data-action="reject" data-row-id="${escapeHtml(row.id)}">Tolak</button></div>`
+            ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}" ${["acc", "revised"].includes(row.status) ? "disabled" : ""}>ACC</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}" ${row.source === "added" || !["pending", "revised"].includes(row.status) ? "disabled" : ""}>${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button><button type="button" class="small-action reject-action" data-action="reject" data-row-id="${escapeHtml(row.id)}" ${row.status === "rejected" ? "disabled" : ""}>Tolak</button></div>`
             : "";
         return `<article class="validation-transaction ${row.source === "kasbon" ? "kasbon-transaction" : ""}"><div class="transaction-main"><div class="transaction-title-line"><h3>${escapeHtml(row.type)}</h3>${statusMarkup(row)}</div><p class="transaction-date">${escapeHtml(row.date || "-")}</p><p class="transaction-description">${escapeHtml(row.description || "Tanpa keterangan")}</p>${reference}${reason}</div><div class="transaction-side">${amount}${actionButtons}</div></article>`;
     }).join("");
@@ -299,11 +299,15 @@ async function loadValidation(event) {
 }
 
 function applyAcc(row) {
+    if (!["pending", "rejected"].includes(row.status) && !(row.source === "added" && row.status === "added")) return;
     row.status = "acc";
-    delete row.revisedAmount;
-    delete row.reason;
+    delete row.rejectionReason;
     persistDraft();
     renderTransactions();
+}
+
+function eligibleBulkRows(statuses) {
+    return state.rows.filter((row) => !row.cancelled && !["added", "kasbon"].includes(row.source) && statuses.includes(row.status));
 }
 
 function openRevision(row) {
@@ -349,9 +353,9 @@ function clearSavedDraft() {
 
 function applyBulkApproval() {
     if (!isCurrentViewEditable()) return;
-    state.rows.forEach((row) => {
-        if (!row.cancelled && row.source !== "added" && row.status === "pending") row.status = "acc";
-    });
+    const targets = eligibleBulkRows(["pending", "rejected"]);
+    if (!targets.length) return;
+    targets.forEach((row) => { row.status = "acc"; delete row.rejectionReason; });
     persistDraft();
     renderTransactions();
 }
@@ -359,7 +363,7 @@ function applyBulkApproval() {
 function openRejectDialog(row = null) {
     if (!isCurrentViewEditable()) return;
     state.rejectionTarget = row;
-    $("rejectionContext").textContent = row ? `${row.type} · ${row.date || "tanpa tanggal"} · ${money(row.originalAmount)}` : "Alasan ini akan diterapkan ke seluruh transaksi yang masih BELUM DIPERIKSA.";
+    $("rejectionContext").textContent = row ? `${row.type} · ${row.date || "tanpa tanggal"} · ${money(rowValue(row))}` : "Alasan ini akan diterapkan ke semua transaksi BELUM DIPERIKSA, ACC, dan REVISI.";
     $("rejectionForm").reset();
     $("rejectionOtherWrap").hidden = true;
     $("rejectionOther").required = false;
@@ -369,8 +373,8 @@ function openRejectDialog(row = null) {
 function applyRejection(reason) {
     const targets = state.rejectionTarget
         ? [state.rejectionTarget]
-        : state.rows.filter((row) => !row.cancelled && row.source !== "added" && row.status === "pending");
-    targets.forEach((row) => { row.status = "rejected"; row.reason = reason; delete row.revisedAmount; });
+        : eligibleBulkRows(["pending", "acc", "revised"]);
+    targets.forEach((row) => { row.status = "rejected"; row.rejectionReason = reason; });
     state.rejectionTarget = null;
     persistDraft();
     renderTransactions();
@@ -398,8 +402,8 @@ function handleTransactionActions(event) {
     const row = state.rows.find((item) => item.id === button.dataset.rowId);
     if (!row || row.cancelled) return;
     if (button.dataset.action === "acc") applyAcc(row);
-    if (button.dataset.action === "revise") openRevision(row);
-    if (button.dataset.action === "reject") openRejectDialog(row);
+    if (button.dataset.action === "revise" && ["pending", "revised"].includes(row.status) && row.source !== "added") openRevision(row);
+    if (button.dataset.action === "reject" && row.status !== "rejected") openRejectDialog(row);
 }
 
 function invalidatePendingLoad() {
@@ -459,7 +463,7 @@ async function initialize() {
         const row = state.revisionTarget;
         const amount = parseAmount($("revisionAmount").value);
         const reason = $("revisionReason").value.trim();
-        if (!row || !isCurrentViewEditable()) return;
+        if (!row || !isCurrentViewEditable() || !["pending", "revised"].includes(row.status)) return;
         if (!Number.isSafeInteger(amount)) { setMessage("Nominal revisi harus lebih besar dari Rp 0.", "error"); return; }
         if (!reason) { setMessage("Alasan revisi wajib diisi.", "error"); return; }
         row.status = "revised";
