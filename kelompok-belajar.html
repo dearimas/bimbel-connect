@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kelompok Belajar - Bimbel Connect</title>
+  <link rel="icon" href="icon.ico">
+  <link rel="stylesheet" href="assets/css/dashboard.css">
+  <link rel="stylesheet" href="assets/css/internal-mobile.css">
+  <link rel="stylesheet" href="assets/css/app-theme.css">
+  <link rel="stylesheet" href="assets/css/kelompok-belajar.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="internal-page" hidden>
+  <div class="page group-page">
+    <header class="internal-hero">
+      <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+      <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">KB</span><div><p class="internal-eyebrow">Administrasi akademik</p><h1>Kelompok Belajar</h1><div id="profileDetail" class="profile-detail">Memeriksa akses...</div></div></div>
+    </header>
+
+    <main class="content group-content">
+      <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+      <section class="group-panel">
+        <div class="group-toolbar">
+          <div><h2>Daftar Kelompok</h2><p>Kelola kelompok Reguler dan Privat Kelompok serta anggota aktifnya.</p></div>
+          <button id="createGroupButton" class="primary-button" type="button">Tambah Kelompok</button>
+        </div>
+        <div class="group-filters">
+          <label for="groupSearch">Cari kode atau nama<input id="groupSearch" type="search" autocomplete="off" placeholder="Kode atau nama kelompok"></label>
+          <label for="groupTypeFilter">Jenis<select id="groupTypeFilter"><option value="">Semua jenis</option></select></label>
+          <label for="groupStatusFilter">Status<select id="groupStatusFilter"><option value="">Semua status</option><option value="true">Aktif</option><option value="false">Nonaktif</option></select></label>
+          <button id="refreshGroupsButton" class="secondary-button" type="button">Muat Ulang</button>
+        </div>
+        <div id="groupState" class="group-state">Memuat kelompok...</div>
+        <div id="groupTableWrap" class="group-table-wrap" hidden>
+          <table class="group-table">
+            <thead><tr><th>Kode</th><th>Nama Kelompok</th><th>Jenis Bimbingan</th><th>Tingkat</th><th>Anggota Aktif</th><th>Status</th><th>Aksi</th></tr></thead>
+            <tbody id="groupRows"></tbody>
+          </table>
+        </div>
+        <div id="groupCards" class="group-cards" hidden></div>
+      </section>
+    </main>
+    <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbel Connect</span></footer>
+  </div>
+
+  <dialog id="groupDialog" class="group-dialog" aria-labelledby="groupDialogTitle">
+    <form id="groupForm" class="group-dialog-form">
+      <header class="dialog-heading"><div><p class="dialog-eyebrow">Kelompok Belajar</p><h2 id="groupDialogTitle">Tambah Kelompok</h2></div><button class="dialog-close" type="button" data-close="groupDialog" aria-label="Tutup">×</button></header>
+      <p id="groupFormMessage" class="dialog-message" role="alert"></p>
+      <label class="group-field" id="groupCodeWrap" for="groupCode">Kode kelompok<input id="groupCode" maxlength="40" autocomplete="off" required></label>
+      <label class="group-field" for="groupName">Nama kelompok<input id="groupName" maxlength="150" required></label>
+      <label class="group-field" for="groupType">Jenis bimbingan<select id="groupType" required></select></label>
+      <label class="group-field" for="groupLevel">Tingkat<input id="groupLevel" type="number" min="1" max="99" step="1" required></label>
+      <label class="group-field" for="groupNote">Catatan<textarea id="groupNote" rows="3" maxlength="1000"></textarea></label>
+      <label id="groupActiveWrap" class="group-check"><input id="groupActive" type="checkbox" checked> Kelompok aktif</label>
+      <div class="dialog-actions"><button class="secondary-button" type="button" data-close="groupDialog">Batal</button><button id="saveGroupButton" class="primary-button" type="submit">Simpan</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="membersDialog" class="group-dialog members-dialog" aria-labelledby="membersTitle">
+    <section class="group-dialog-form">
+      <header class="dialog-heading"><div><p class="dialog-eyebrow">Manajemen Anggota</p><h2 id="membersTitle">Anggota Kelompok</h2><p id="membersGroupLabel" class="dialog-subtitle"></p></div><button class="dialog-close" type="button" data-close="membersDialog" aria-label="Tutup">×</button></header>
+      <p id="membersMessage" class="dialog-message" role="status" aria-live="polite"></p>
+      <div class="member-add-box">
+        <label class="group-field" for="studentSearch">Tambah siswa · cari nama atau kode<input id="studentSearch" type="search" autocomplete="off" placeholder="Ketik minimal 2 karakter"></label>
+        <div id="studentSearchState" class="student-search-state" hidden></div>
+        <ul id="studentSearchResults" class="student-results"></ul>
+      </div>
+      <h3 class="member-list-title">Daftar anggota</h3>
+      <div id="memberState" class="group-state">Memuat anggota...</div>
+      <div id="memberTableWrap" class="member-table-wrap" hidden>
+        <table class="group-table member-table"><thead><tr><th>Kode siswa</th><th>Nama siswa</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="memberRows"></tbody></table>
+      </div>
+    </section>
+  </dialog>
+  <script src="assets/js/kelompok-belajar.js"></script>
+</body>
+</html>
