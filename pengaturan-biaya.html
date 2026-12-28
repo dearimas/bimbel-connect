@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data:; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pengaturan Biaya - Bimbel Connect</title>
+  <link rel="icon" href="icon.ico">
+  <link rel="stylesheet" href="assets/css/dashboard.css">
+  <link rel="stylesheet" href="assets/css/internal-mobile.css">
+  <link rel="stylesheet" href="assets/css/app-theme.css">
+  <link rel="stylesheet" href="assets/css/pengaturan-biaya.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="internal-page" hidden>
+  <div class="page cost-page">
+    <header class="internal-hero">
+      <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+      <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">Rp</span><div><p class="internal-eyebrow">Administrasi biaya</p><h1>Pengaturan Biaya</h1><div id="profileDetail" class="profile-detail">Memeriksa akses...</div></div></div>
+    </header>
+    <main class="content cost-content">
+      <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+
+      <section class="cost-panel registration-panel">
+        <div class="cost-panel-heading"><div><h2>Biaya Pendaftaran</h2><p>Nominal biaya yang digunakan untuk pendaftaran siswa.</p></div></div>
+        <form id="registrationForm" class="registration-form">
+          <label class="cost-field" for="registrationAmount">Nominal biaya pendaftaran (Rupiah)<input id="registrationAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 150.000" required></label>
+          <button id="saveRegistrationButton" class="primary-button cost-button" type="submit">Simpan Biaya</button>
+        </form>
+        <div id="registrationState" class="cost-state" hidden></div>
+      </section>
+
+      <section class="cost-panel">
+        <div class="cost-panel-heading cost-heading-actions"><div><h2>Tarif REG Bulanan</h2><p>Riwayat tarif bulanan Reguler. Tarif baru ditambahkan sebagai baris baru.</p></div><button id="addRegButton" class="primary-button cost-button" type="button" disabled>Tambah Tarif REG</button></div>
+        <div id="regState" class="cost-state">Memuat tarif REG...</div>
+        <div id="regTableWrap" class="cost-table-wrap" hidden><table class="cost-table"><thead><tr><th>Kelas</th><th>Nominal bulanan</th><th>Mulai berlaku</th><th>Status</th></tr></thead><tbody id="regRows"></tbody></table></div>
+      </section>
+
+      <section class="cost-panel">
+        <div class="cost-panel-heading cost-heading-actions"><div><h2>Harga Paket PRI/PRK</h2><p>Riwayat harga privat dan privat kelompok. Tarif lama tidak diubah atau dihapus.</p></div><button id="addPackageButton" class="primary-button cost-button" type="button" disabled>Tambah Harga Paket</button></div>
+        <div id="packageState" class="cost-state">Memuat harga paket...</div>
+        <div id="packageTableWrap" class="cost-table-wrap" hidden><table class="cost-table"><thead><tr><th>Jenis paket</th><th>Kelas</th><th>Jumlah pertemuan</th><th>Harga</th><th>Mulai berlaku</th><th>Status</th></tr></thead><tbody id="packageRows"></tbody></table></div>
+      </section>
+    </main>
+    <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbel Connect</span></footer>
+  </div>
+
+  <dialog id="tariffDialog" class="cost-dialog" aria-labelledby="tariffDialogTitle">
+    <form id="tariffForm" class="cost-dialog-form">
+      <header class="cost-dialog-heading"><div><p class="cost-eyebrow">Tarif baru</p><h2 id="tariffDialogTitle">Tambah Tarif</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Tutup">×</button></header>
+      <p id="tariffFormMessage" class="cost-form-message" role="alert"></p>
+      <label class="cost-field" id="packageTypeField" for="packageType" hidden>Jenis paket<select id="packageType"><option value="PRI">PRI · Privat</option><option value="PRK">PRK · Privat Kelompok</option></select></label>
+      <label class="cost-field" for="classCode">Kelas<select id="classCode" required disabled><option value="">Memuat kelas...</option></select></label>
+      <label class="cost-field" id="quantityField" for="packageQty" hidden>Jumlah pertemuan<input id="packageQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
+      <label class="cost-field" for="tariffAmount">Nominal (Rupiah)<input id="tariffAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 500.000" required></label>
+      <label class="cost-field" for="effectiveDate">Tanggal mulai berlaku<input id="effectiveDate" type="date" required></label>
+      <div class="cost-dialog-actions"><button class="secondary-button cost-button" type="button" data-close-dialog>Batal</button><button id="saveTariffButton" class="primary-button cost-button" type="submit">Simpan Tarif</button></div>
+    </form>
+  </dialog>
+  <script src="assets/js/pengaturan-biaya.js"></script>
+</body>
+</html>
