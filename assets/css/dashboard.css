@@ -238,6 +238,7 @@
         }
 
         .profile-grade[hidden] { display: none; }
+        .profile-grade-label { white-space: nowrap; }
         .profile-grade-stars {
             display: inline-flex;
             gap: 2px;

@@ -20,6 +20,7 @@
         const PROFILE_URL_FAILURE_CACHE_MS = 30_000;
         let profileUrlCache = null;
         let profileRequestId = 0;
+        let profileGradeRequestId = 0;
         let currentProfileUserId = null;
 
         function resetStaffAvatar() {
@@ -322,6 +323,7 @@
 
                 const currentLevel = Number(staff.level);
                 const gradeElement = document.getElementById("staffGrade");
+                const gradeRequestId = ++profileGradeRequestId;
                 gradeElement.hidden = true;
                 gradeElement.replaceChildren();
                 if (currentLevel !== 4 && staff.kode) {
@@ -330,6 +332,7 @@
                         .select("grade_fee")
                         .eq("kode", staff.kode)
                         .maybeSingle();
+                    if (gradeRequestId !== profileGradeRequestId) return;
                     if (gradeError) {
                         console.warn("Grade tentor tidak dapat dimuat:", gradeError);
                     } else {
@@ -337,6 +340,9 @@
                         const starsByGrade = { A: 5, "B+": 4.5, B: 4, "C+": 3.5, C: 3, D: 2 };
                         const stars = starsByGrade[grade];
                         if (stars) {
+                            const gradeLabel = document.createElement("span");
+                            gradeLabel.className = "profile-grade-label";
+                            gradeLabel.textContent = `Grade ${grade}`;
                             const rating = document.createElement("span");
                             rating.className = "profile-grade-stars";
                             rating.setAttribute("aria-label", `${stars} dari 5 bintang`);
@@ -351,7 +357,9 @@
                                 halfStar.textContent = "★";
                                 rating.append(halfStar);
                             }
-                            gradeElement.append(rating);
+                            // Replace in one operation so repeated auth/profile loads
+                            // cannot accumulate a second label or star group.
+                            gradeElement.replaceChildren(gradeLabel, rating);
                             gradeElement.hidden = false;
                         }
                     }
