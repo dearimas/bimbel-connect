@@ -54,7 +54,7 @@
           <article class="draft-final-total"><span>Total akhir draft</span><strong id="summaryFinal">Rp 0</strong></article>
         </div>
         <div class="draft-actions"><button class="secondary-button" id="resetDraftButton" type="button" disabled>Reset/Batal</button><button class="primary-button" id="saveDraftButton" type="button" disabled>Simpan Transaksi</button></div>
-        <p class="backend-note">Perubahan validasi saat ini hanya tersimpan sementara di halaman. Penyimpanan database menunggu RPC backend validasi atomik.</p>
+        <p class="backend-note">Keputusan transaksi disimpan melalui RPC validasi fee. Transaksi tambahan Owner otomatis berstatus ACC setelah penyimpanan berhasil.</p>
       </section>
     </section>
 
@@ -81,7 +81,7 @@
     <dialog class="validation-dialog" id="addDialog" aria-labelledby="addTitle">
       <form id="addForm" class="validation-dialog-form">
         <div class="validation-dialog-heading"><div><p class="dialog-eyebrow">Tambahan sementara</p><h2 id="addTitle">Tambah Transport/Bonus</h2></div><button class="dialog-close" type="button" data-close-dialog="addDialog" aria-label="Tutup">×</button></div>
-        <label class="generate-field" for="addType">Jenis transaksi<select id="addType" required><option value="2">Transport</option><option value="4">Bonus</option></select></label>
+        <label class="generate-field" for="addType">Jenis transaksi<select id="addType" required><option value="2">Transport</option><option value="4">Bonus</option><option value="6">Reimbursement</option><option value="7">Honorarium</option></select></label>
         <label class="generate-field" for="addDate">Tanggal<input id="addDate" type="date" required></label>
         <label class="generate-field" for="addAmount">Nominal (Rupiah)<input id="addAmount" inputmode="numeric" autocomplete="off" required></label>
         <label class="generate-field" for="addNote">Catatan<textarea id="addNote" rows="3" maxlength="1000"></textarea></label>

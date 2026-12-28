@@ -16,6 +16,7 @@ const state = {
     loadedSelection: null,
     periodPaid: false,
     paymentStatusKnown: false,
+    saving: false,
     loadingId: 0,
     revisionTarget: null,
     rejectionTarget: null,
@@ -68,11 +69,16 @@ function selectionSnapshot() {
 }
 
 function isDirty() {
-    return state.rows.some((row) => row.source === "added" || row.status !== "pending");
+    if (state.rows.length !== state.baseline.length) return true;
+    return state.rows.some((row) => {
+        const original = state.baseline.find((item) => item.id === row.id);
+        return !original || row.status !== original.status || row.revisedAmount !== original.revisedAmount ||
+            row.reason !== original.reason || row.rejectionReason !== original.rejectionReason || row.cancelled !== original.cancelled;
+    });
 }
 
 function isCurrentViewEditable() {
-    return Boolean(state.loadedKey) && state.loadedKey === selectionSnapshot().key && !state.periodPaid && state.paymentStatusKnown;
+    return Boolean(state.loadedKey) && state.loadedKey === selectionSnapshot().key && !state.periodPaid && state.paymentStatusKnown && !state.saving;
 }
 
 function money(value) {
@@ -136,9 +142,9 @@ function renderTransactions() {
         $("transactionList").innerHTML = renderTransactionRows(liveRows, canEdit);
         $("openAddDialog").disabled = !canEdit;
     }
-    $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid;
+    $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid || state.saving;
     const hasPending = state.rows.some((row) => !row.cancelled && row.status === "pending");
-    $("saveDraftButton").disabled = !canEdit || !isDirty() || hasPending;
+    $("saveDraftButton").disabled = !canEdit || hasPending || state.saving;
     $("approveAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "rejected"]).length === 0;
     $("rejectAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "acc", "revised"]).length === 0;
     renderSummary();
@@ -147,7 +153,7 @@ function renderTransactions() {
 function renderTransactionRows(rows, canEdit) {
     return rows.map((row) => {
         const value = rowValue(row);
-        const actionsAllowed = canEdit && !row.cancelled && row.source !== "kasbon";
+        const actionsAllowed = canEdit && !row.cancelled && row.source !== "added";
         const reference = row.reference ? `<span class="transaction-reference">Referensi: ${escapeHtml(row.reference)}</span>` : "";
         const reason = [row.status === "revised" && row.reason ? `<p class="revision-reason"><strong>Alasan revisi:</strong> ${escapeHtml(row.reason)}</p>` : "", row.status === "rejected" && row.rejectionReason ? `<p class="revision-reason"><strong>Alasan penolakan:</strong> ${escapeHtml(row.rejectionReason)}</p>` : ""].join("");
         const hasRevision = Number(row.revisedAmount) > 0;
@@ -171,19 +177,22 @@ function mapBonusType(row) {
     return "Bonus";
 }
 
-function mapInitialRows(estimateTeacher, bonusRows, totalKasbon) {
+function mapInitialRows(estimateTeacher, bonusRows, kasbonRows = []) {
     const rows = [];
     for (const item of Array.isArray(estimateTeacher?.items) ? estimateTeacher.items : []) {
         const itemType = String(item.tipe_data || "").toUpperCase();
         if (!["KBM", "KOMPENSASI_JAM_KOSONG"].includes(itemType)) continue;
+        const isJamKosong = item.jam_kosong === true || item.jam_kosong === "true" || item.jam_kosong === 1 || itemType === "KOMPENSASI_JAM_KOSONG";
         rows.push({
             id: `kbm:${item.kode || item.kbm_kode || rows.length}`,
             source: "kbm",
             reference: item.kode || item.kbm_kode || "",
             date: item.tanggal || "",
-            type: itemType === "KOMPENSASI_JAM_KOSONG" ? "Kompensasi Jam Kosong" : "Fee KBM",
+            type: isJamKosong ? "Kompensasi Jam Kosong" : "Fee KBM",
             description: [item.jenis_bimbingan, item.kelompok_belajar, item.materi, item.catatan].filter(Boolean).join(" · "),
-            originalAmount: Number(item.estimasi_fee) || 0,
+            originalAmount: Number(isJamKosong
+                ? item.estimasi_kompensasi ?? item.nominal_kompensasi ?? item.kompensasi ?? item.estimasi_fee
+                : item.estimasi_fee) || 0,
             status: "pending",
             cancelled: false
         });
@@ -201,15 +210,15 @@ function mapInitialRows(estimateTeacher, bonusRows, totalKasbon) {
             cancelled: item.batal === true
         });
     }
-    if (Number(totalKasbon) > 0) {
+    for (const item of kasbonRows) {
         rows.push({
-            id: "kasbon:period-total",
+            id: `kasbon:${item.kode}`,
             source: "kasbon",
-            reference: "Rekap periode",
-            date: "",
-            type: "Kas bon · total periode",
-            description: "Nilai agregat dari rekap pembayaran; rincian per transaksi tidak tersedia melalui RPC yang ada.",
-            originalAmount: Number(totalKasbon),
+            reference: item.kode || "",
+            date: item.tanggal || "",
+            type: "Kas bon",
+            description: item.catatan || item.keterangan || item.referensi || "Kas bon",
+            originalAmount: Math.abs(Number(item.nominal) || 0),
             status: "pending",
             cancelled: false
         });
@@ -217,9 +226,10 @@ function mapInitialRows(estimateTeacher, bonusRows, totalKasbon) {
     return rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.type.localeCompare(b.type, "id"));
 }
 
-async function loadValidation(event) {
+async function loadValidation(event, { force = false } = {}) {
+    if (state.saving) return;
     if (event) event.preventDefault();
-    if (isDirty()) {
+    if (isDirty() && !force) {
         const original = state.loadedSelection;
         setMessage("Draft masih aktif. Gunakan Reset/Batal sebelum memuat periode atau tentor lain.", "error");
         if (original) {
@@ -265,9 +275,24 @@ async function loadValidation(event) {
         if (!estimateTeacher) throw new Error("Data estimasi tentor terpilih tidak ditemukan.");
         const paymentRows = getRows(paymentResponse.data, "pembayaran_tentor_rekap");
         const payment = paymentRows.find((row) => String(row.tentor_kode ?? "") === String(selection.tentorKode));
-        const totalKasbon = Number(payment?.total_kasbon) || 0;
+        let kasbonRows = [];
+        if (Number(payment?.total_kasbon) > 0) {
+            const { data, error } = await db.from("saldo_tentor")
+                .select("kode,referensi,tanggal,nominal,jenis")
+                .eq("tentor_kode", selection.tentorKode)
+                .eq("jenis", 8)
+                .gte("tanggal", selection.start)
+                .lte("tanggal", selection.end)
+                .order("tanggal", { ascending: true });
+            if (error) throw new Error(`Rincian kode kasbon tidak dapat dimuat: ${error.message}`);
+            kasbonRows = data || [];
+            const detailedTotal = kasbonRows.reduce((sum, row) => sum + Math.abs(Number(row.nominal) || 0), 0);
+            if (Math.abs(detailedTotal - Number(payment.total_kasbon)) > 0.001) {
+                throw new Error("Rincian kasbon tidak cocok dengan total kasbon periode. Validasi dihentikan agar data tidak tersimpan sebagian.");
+            }
+        }
 
-        state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], totalKasbon);
+        state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], kasbonRows);
         state.baseline = cloneRows(state.rows);
         state.loadedKey = selection.key;
         state.loadedSelection = { month: $("month").value, year: $("year").value, tentorKode: selection.tentorKode };
@@ -275,9 +300,13 @@ async function loadValidation(event) {
         state.periodPaid = payment?.sudah_dibayar === true || payment?.sudah_dibayar === "true";
         if (!state.periodPaid) {
             try {
-                const saved = JSON.parse(localStorage.getItem(draftStorageKey()) || "null");
+                const stored = JSON.parse(localStorage.getItem(draftStorageKey()) || "null");
+                const saved = Array.isArray(stored) ? stored : stored?.rows;
                 const baseIds = new Set(state.baseline.map((row) => row.id));
-                if (Array.isArray(saved) && saved.filter((row) => row.source !== "added").every((row) => baseIds.has(row.id)) && state.baseline.every((row) => saved.some((item) => item.id === row.id))) state.rows = saved;
+                if (Array.isArray(saved) && saved.filter((row) => row.source !== "added").every((row) => baseIds.has(row.id)) && state.baseline.every((row) => saved.some((item) => item.id === row.id))) {
+                    state.rows = saved;
+                    if (!Array.isArray(stored) && stored?.saved === true) state.baseline = cloneRows(saved);
+                }
             } catch (_) { /* Abaikan draft browser yang tidak dapat dibaca. */ }
         }
         $("previewPeriod").textContent = `${selection.label} · ${estimateTeacher.tentor || estimateTeacher.nama || selection.tentorKode} (${selection.tentorKode})`;
@@ -308,7 +337,7 @@ function applyAcc(row) {
 }
 
 function eligibleBulkRows(statuses) {
-    return state.rows.filter((row) => !row.cancelled && !["added", "kasbon"].includes(row.source) && statuses.includes(row.status));
+    return state.rows.filter((row) => !row.cancelled && row.source !== "added" && statuses.includes(row.status));
 }
 
 function openRevision(row) {
@@ -335,8 +364,88 @@ function resetDraft() {
 }
 
 function saveDraft() {
-    if (!isCurrentViewEditable() || !isDirty() || state.rows.some((row) => !row.cancelled && row.status === "pending")) return;
-    setMessage("Backend RPC validasi atomik belum tersedia. Draft belum dikirim atau disimpan ke database.", "error");
+    if (!isCurrentViewEditable() || state.rows.some((row) => !row.cancelled && row.status === "pending")) return;
+
+    const items = [];
+    for (const row of state.rows) {
+        if (row.source === "added" || row.cancelled) continue;
+        if (!row.reference) {
+            setMessage("Simpan dibatalkan: salah satu transaksi tidak memiliki kode referensi.", "error");
+            return;
+        }
+        const item = {
+            sumber: row.source === "kbm" ? "KBM" : row.source === "bonus" ? "BONUS" : "KASBON",
+            referensi: row.reference,
+            status: ({ acc: "ACC", revised: "REVISI", rejected: "DITOLAK" })[row.status]
+        };
+        if (row.status === "revised") {
+            const revisedAmount = Number(row.revisedAmount);
+            const reason = String(row.reason || "").trim();
+            if (!Number.isSafeInteger(revisedAmount) || revisedAmount <= 0 || !reason) {
+                setMessage("Setiap transaksi REVISI wajib memiliki nominal revisi dan alasan.", "error");
+                return;
+            }
+            item.revised_amount = revisedAmount;
+            item.reason = reason;
+        }
+        if (row.status === "rejected") {
+            const reason = String(row.rejectionReason || "").trim();
+            if (!reason) {
+                setMessage("Setiap transaksi DITOLAK wajib memiliki alasan.", "error");
+                return;
+            }
+            item.reason = reason;
+        }
+        if (!item.status) {
+            setMessage("Masih ada transaksi yang belum memiliki keputusan valid.", "error");
+            return;
+        }
+        items.push(item);
+    }
+
+    const tambahan = state.rows.filter((row) => row.source === "added").map((row) => ({
+        jenis: ({ Transport: 2, Bonus: 4, Reimbursement: 6, Honorarium: 7 })[row.type],
+        tanggal: row.date,
+        nominal: Number(row.originalAmount),
+        catatan: String(row.description || "").trim()
+    }));
+    if (tambahan.some((row) => !row.jenis || !row.tanggal || !Number.isSafeInteger(row.nominal) || row.nominal <= 0)) {
+        setMessage("Data transaksi tambahan tidak valid. Periksa jenis, tanggal, dan nominal.", "error");
+        return;
+    }
+
+    const selection = selectionSnapshot();
+    const savedDraft = JSON.stringify({ saved: true, rows: state.rows });
+    state.saving = true;
+    renderTransactions();
+    $("loadButton").disabled = true;
+    [$("month"), $("year"), $("teacherSelect")].forEach((field) => { field.disabled = true; });
+    setMessage("Menyimpan validasi fee...");
+    db.rpc("validasi_fee_tentor_simpan", {
+        p_tentor_kode: selection.tentorKode,
+        p_periode: selection.start,
+        p_items: items,
+        p_tambahan: tambahan
+    }).then(async ({ error }) => {
+        if (error) throw error;
+        const key = draftStorageKey();
+        if (key) {
+            try { localStorage.setItem(key, savedDraft); } catch (_) { /* RPC sudah berhasil; state layar tetap dipakai. */ }
+        }
+        state.saving = false;
+        $("loadButton").disabled = false;
+        [$("month"), $("year"), $("teacherSelect")].forEach((field) => { field.disabled = false; });
+        await loadValidation(null, { force: true });
+        state.baseline = cloneRows(state.rows);
+        renderTransactions();
+        setMessage("Validasi fee berhasil disimpan.", "success");
+    }).catch((error) => {
+        state.saving = false;
+        $("loadButton").disabled = false;
+        [$("month"), $("year"), $("teacherSelect")].forEach((field) => { field.disabled = false; });
+        renderTransactions();
+        setMessage(error?.message || "Validasi fee gagal disimpan.", "error");
+    });
 }
 
 function draftStorageKey() { return state.loadedKey && state.staff?.kode ? `validasi-fee-tentor:${state.staff.kode}:${state.loadedKey}` : ""; }
@@ -499,7 +608,7 @@ async function initialize() {
         if (!isCurrentViewEditable()) return;
         if (!date || date < period.start || date > period.end) { setMessage("Tanggal tambahan harus berada dalam periode yang dipilih.", "error"); return; }
         if (!Number.isSafeInteger(amount)) { setMessage("Nominal tambahan harus lebih besar dari Rp 0.", "error"); return; }
-        const type = Number($("addType").value) === 2 ? "Transport" : "Bonus";
+        const type = TRANSACTION_TYPES[Number($("addType").value)];
         state.rows.push({
             id: `added:${Date.now()}:${state.rows.length}`,
             source: "added",
