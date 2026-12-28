@@ -337,9 +337,6 @@
                         const starsByGrade = { A: 5, "B+": 4.5, B: 4, "C+": 3.5, C: 3, D: 2 };
                         const stars = starsByGrade[grade];
                         if (stars) {
-                            const label = document.createElement("span");
-                            label.className = "profile-grade-label";
-                            label.textContent = `Grade ${grade}`;
                             const rating = document.createElement("span");
                             rating.className = "profile-grade-stars";
                             rating.setAttribute("aria-label", `${stars} dari 5 bintang`);
@@ -354,7 +351,7 @@
                                 halfStar.textContent = "★";
                                 rating.append(halfStar);
                             }
-                            gradeElement.append(label, rating);
+                            gradeElement.append(rating);
                             gradeElement.hidden = false;
                         }
                     }
