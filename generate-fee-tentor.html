@@ -39,16 +39,18 @@
           <div><h2 id="transactionTitle" class="section-title">Transaksi Tentor</h2><p id="previewPeriod" class="section-subtitle">Pilih periode dan tentor untuk memuat rincian.</p><p id="periodPaymentStatus" class="period-payment-status" hidden></p></div>
           <button class="secondary-button add-transaction-button" id="openAddDialog" type="button" disabled>Tambah Transport/Bonus</button>
         </div>
+        <div class="bulk-actions" aria-label="Aksi massal draft"><button class="primary-button" id="approveAllButton" type="button" disabled>ACC Semua</button><button class="danger-button" id="rejectAllButton" type="button" disabled>Tolak Semua</button></div>
         <div id="transactionList" class="transaction-list" role="status">Transaksi belum dimuat.</div>
       </section>
 
       <section class="input-card draft-summary" aria-labelledby="draftSummaryTitle">
         <h2 id="draftSummaryTitle" class="section-title">Ringkasan Draft</h2>
         <div class="draft-summary-grid">
-          <article><span>Total transaksi yang di-ACC</span><strong id="summaryApproved">Rp 0</strong></article>
-          <article><span>Total revisi</span><strong id="summaryRevised">Rp 0</strong></article>
-          <article><span>Total tambahan</span><strong id="summaryAdded">Rp 0</strong></article>
-          <article><span>Total kas bon</span><strong id="summaryKasbon">Rp 0</strong></article>
+          <article><span>ACC · jumlah / total</span><strong id="summaryApproved">0 · Rp 0</strong></article>
+          <article><span>REVISI · jumlah / total</span><strong id="summaryRevised">0 · Rp 0</strong></article>
+          <article><span>DITOLAK · jumlah / total</span><strong id="summaryRejected">0 · Rp 0</strong></article>
+          <article><span>Transaksi tambahan</span><strong id="summaryAdded">0 · Rp 0</strong></article>
+          <article><span>Kas bon disetujui</span><strong id="summaryKasbon">Rp 0</strong></article>
           <article class="draft-final-total"><span>Total akhir draft</span><strong id="summaryFinal">Rp 0</strong></article>
         </div>
         <div class="draft-actions"><button class="secondary-button" id="resetDraftButton" type="button" disabled>Reset/Batal</button><button class="primary-button" id="saveDraftButton" type="button" disabled>Simpan Transaksi</button></div>
@@ -63,6 +65,16 @@
         <label class="generate-field" for="revisionAmount">Nominal revisi (Rupiah)<input id="revisionAmount" inputmode="numeric" autocomplete="off" required></label>
         <label class="generate-field" for="revisionReason">Alasan revisi<textarea id="revisionReason" rows="4" maxlength="1000" required></textarea></label>
         <div class="generate-actions dialog-actions"><button class="secondary-button" type="button" data-close-dialog="revisionDialog">Batal</button><button class="primary-button" type="submit">Terapkan Revisi</button></div>
+      </form>
+    </dialog>
+
+    <dialog class="validation-dialog" id="rejectionDialog" aria-labelledby="rejectionTitle">
+      <form id="rejectionForm" class="validation-dialog-form">
+        <div class="validation-dialog-heading"><div><p class="dialog-eyebrow">Keputusan draft</p><h2 id="rejectionTitle">Tolak Transaksi</h2></div><button class="dialog-close" type="button" data-close-dialog="rejectionDialog" aria-label="Tutup">×</button></div>
+        <p id="rejectionContext" class="revision-original"></p>
+        <label class="generate-field" for="rejectionReasonType">Alasan penolakan<select id="rejectionReasonType" required><option value="Fiktif / tidak pernah terjadi">Fiktif / tidak pernah terjadi</option><option value="Transaksi ganda">Transaksi ganda</option><option value="Tidak sesuai">Tidak sesuai</option><option value="Lainnya">Lainnya</option></select></label>
+        <label class="generate-field" id="rejectionOtherWrap" for="rejectionOther" hidden>Keterangan alasan<textarea id="rejectionOther" rows="3" maxlength="1000"></textarea></label>
+        <div class="generate-actions dialog-actions"><button class="secondary-button" type="button" data-close-dialog="rejectionDialog">Batal</button><button class="danger-button" type="submit">Konfirmasi Tolak</button></div>
       </form>
     </dialog>
 

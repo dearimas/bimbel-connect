@@ -103,6 +103,12 @@
     margin-bottom: 18px;
 }
 
+.bulk-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 14px; }
+.bulk-actions button { min-height: 42px; padding: 9px 16px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer; }
+.bulk-actions button:disabled { cursor: not-allowed; opacity: .55; }
+.danger-button { border: 1px solid #a6403a; background: #a6403a; color: #fff; }
+.danger-button:hover:not(:disabled) { background: #87342f; }
+
 .period-payment-status {
     margin: 11px 0 0;
     padding: 9px 11px;
@@ -154,6 +160,7 @@
 .validation-status.deduction { background: #fff2d9; color: #765610; }
 .validation-status.paid { background: #f7e6e4; color: #85423d; }
 .validation-status.cancelled { background: #f1eeee; color: #726b70; }
+.validation-status.rejected { background: #fbe8e6; color: #87342f; }
 .validation-status.unavailable { background: #fff2d9; color: #765610; }
 
 .transaction-side { display: grid; justify-items: end; gap: 10px; }
@@ -167,6 +174,7 @@
 .transaction-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 7px; }
 .transaction-actions .small-action { min-height: 36px; padding: 7px 11px; border: 1px solid var(--bc-border); border-radius: 9px; background: #fff; color: var(--bc-text); font-size: 12px; font-weight: 750; cursor: pointer; }
 .transaction-actions .small-action:hover { background: #f8f5f6; }
+.transaction-actions .small-action.reject-action { border-color: #e2c0bd; color: #87342f; }
 
 .draft-preserved-note,
 .generate-empty,
@@ -212,6 +220,7 @@
     .generate-teacher-field { grid-column: 1 / -1; }
     .preview-heading { align-items: stretch; flex-direction: column; gap: 13px; }
     .add-transaction-button { align-self: flex-start; }
+    .bulk-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .validation-transaction { grid-template-columns: minmax(0, 1fr); gap: 12px; }
     .transaction-side { grid-template-columns: minmax(0, 1fr) auto; align-items: end; justify-items: stretch; }
     .transaction-amount,
@@ -229,6 +238,7 @@
     .draft-summary { padding: 16px; }
     .generate-form { grid-template-columns: minmax(0, 1fr) minmax(78px, .58fr); }
     .generate-actions,
+    .bulk-actions,
     .draft-actions,
     .dialog-actions { display: grid; grid-template-columns: 1fr; }
     .generate-actions button,
