@@ -62,21 +62,64 @@ function classNameFor(row) {
     return row.kelas_nama || (typeof row.kelas === "string" && row.kelas !== row.kelas_kode ? row.kelas : "") || found?.nama || row.kelas_kode || row.kelas || "—";
 }
 
+function classRecordFor(row) {
+    return costState.classes.find((item) => String(item.kode) === String(row.kelas_kode ?? row.kelas ?? ""));
+}
+
+function classSort(row) {
+    const klass = classRecordFor(row);
+    return [Number(row.tingkat ?? klass?.tingkat) || 0, String(klass?.nama || classNameFor(row)), String(row.kelas_kode ?? "")];
+}
+
+function tariffRow(row, kind) {
+    const id = row.id ?? row.kode ?? "";
+    const qty = Number(row.qty) || 0;
+    return `<tr><td>${kind === "REG" ? "Bulanan" : `${qty} pertemuan`}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td><td><button class="secondary-button cost-button cost-edit-button" type="button" data-edit-tariff="${costEscape(id)}" data-edit-kind="${kind}">Edit</button></td></tr>`;
+}
+
+function renderGroupedTariffs(rows, kind) {
+    const byClass = new Map();
+    rows.forEach((row) => {
+        const key = String(row.kelas_kode ?? row.kelas ?? classNameFor(row));
+        if (!byClass.has(key)) byClass.set(key, []);
+        byClass.get(key).push(row);
+    });
+    return [...byClass.entries()].sort(([, a], [, b]) => {
+        const sa = classSort(a[0]); const sb = classSort(b[0]);
+        return sa[0] - sb[0] || sa[1].localeCompare(sb[1], "id") || sa[2].localeCompare(sb[2], "id");
+    }).map(([, classRows]) => {
+        const first = classRows[0];
+        classRows.sort((a, b) => String(b.tanggal_berlaku || "").localeCompare(String(a.tanggal_berlaku || "")));
+        const heading = `${first.tingkat ?? classRecordFor(first)?.tingkat ? `Tingkat ${first.tingkat ?? classRecordFor(first)?.tingkat} · ` : ""}${classNameFor(first)}`;
+        const subtypeMarkup = kind === "REG"
+            ? `<div class="cost-tariff-subgroup"><h4>REG · Reguler</h4>${tariffTable(classRows, kind)}</div>`
+            : ["PRI", "PRK"].map((type) => {
+                const typeRows = classRows.filter((row) => String(row.jenis_bimbingan_kode ?? row.jenis_kode ?? "").toUpperCase() === type)
+                    .sort((a, b) => (Number(a.qty) || 0) - (Number(b.qty) || 0) || String(b.tanggal_berlaku || "").localeCompare(String(a.tanggal_berlaku || "")));
+                return typeRows.length ? `<div class="cost-tariff-subgroup"><h4>${type} · ${type === "PRI" ? "Privat" : "Privat Kelompok"}</h4>${tariffTable(typeRows, kind)}</div>` : "";
+            }).join("");
+        return `<section class="cost-class-group"><header class="cost-class-heading"><span>Kelas</span><h3>${costEscape(heading)}</h3></header>${subtypeMarkup}</section>`;
+    }).join("");
+}
+
+function tariffTable(rows, kind) {
+    return `<div class="cost-table-wrap"><table class="cost-table"><thead><tr><th>${kind === "REG" ? "Tarif" : "Paket"}</th><th>Nominal</th><th>Berlaku mulai</th><th>Status</th><th>Aksi</th></tr></thead><tbody>${rows.map((row) => tariffRow(row, kind)).join("")}</tbody></table></div>`;
+}
+
 function renderTariffs() {
     const reg = costState.tariffs.filter((row) => String(row.jenis_bimbingan_kode ?? row.jenis_kode ?? "").toUpperCase() === "REG");
     const packages = costState.tariffs.filter((row) => ["PRI", "PRK"].includes(String(row.jenis_bimbingan_kode ?? row.jenis_kode ?? "").toUpperCase()));
-    cost$("regRows").innerHTML = reg.map((row) => `<tr><td>${costEscape(classNameFor(row))}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td></tr>`).join("");
-    cost$("packageRows").innerHTML = packages.map((row) => {
-        const kind = String(row.jenis_bimbingan_kode ?? row.jenis_kode ?? "").toUpperCase();
-        const kindName = kind === "PRI" ? "PRI · Privat" : "PRK · Privat Kelompok";
-        return `<tr><td>${kindName}</td><td>${costEscape(classNameFor(row))}</td><td>${Number(row.qty) || 0}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td></tr>`;
-    }).join("");
+    cost$("regTableWrap").innerHTML = renderGroupedTariffs(reg, "REG");
+    cost$("packageTableWrap").innerHTML = renderGroupedTariffs(packages, "PACKAGE");
     cost$("regTableWrap").hidden = reg.length === 0;
     cost$("packageTableWrap").hidden = packages.length === 0;
     cost$("regState").hidden = reg.length > 0;
     cost$("packageState").hidden = packages.length > 0;
     if (!reg.length) cost$("regState").textContent = "Belum ada tarif REG.";
     if (!packages.length) cost$("packageState").textContent = "Belum ada harga paket PRI/PRK.";
+    document.querySelectorAll("[data-edit-tariff]").forEach((button) => button.addEventListener("click", () => {
+        costMessage("Edit belum tersedia karena RPC khusus Owner untuk memeriksa pemakaian tarif belum disiapkan. Status pemakaian belum diperiksa; setelah RPC tersedia, tarif yang sudah dipakai tidak dapat diubah dan Owner perlu membuat tarif baru.", "error");
+    }));
 }
 
 async function loadRegistrationFee() {
@@ -142,6 +185,7 @@ async function loadClasses() {
     cost$("classCode").disabled = costState.classes.length === 0;
     cost$("addRegButton").disabled = costState.classes.length === 0;
     cost$("addPackageButton").disabled = costState.classes.length === 0;
+    if (costState.tariffs.length) renderTariffs();
     if (!costState.classes.length) costMessage("Belum ada master kelas aktif yang dapat dipilih.", "error");
 }
 
