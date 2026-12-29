@@ -238,7 +238,6 @@
         }
 
         .profile-grade[hidden] { display: none; }
-        .profile-grade-label { white-space: nowrap; }
         .profile-grade-stars {
             display: inline-flex;
             gap: 2px;
@@ -253,6 +252,23 @@
             background-clip: text;
             -webkit-background-clip: text;
             color: transparent;
+        }
+        .profile-training-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            min-height: 25px;
+            padding: 4px 9px;
+            border: 1px solid rgba(217, 150, 42, .28);
+            border-radius: 999px;
+            background: #fff3d8;
+            color: #8b5b12;
+            font-size: 10px;
+            font-weight: 800;
+            letter-spacing: .055em;
+            line-height: 1;
+            white-space: nowrap;
+            box-shadow: 0 2px 7px rgba(112, 77, 17, .08);
         }
 
         /* =========================

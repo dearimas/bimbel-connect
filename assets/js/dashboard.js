@@ -329,7 +329,7 @@
                 if (currentLevel !== 4 && staff.kode) {
                     const { data: teacher, error: gradeError } = await supabaseClient
                         .from("master_tentor")
-                        .select("grade_fee")
+                        .select("grade_fee,istraining")
                         .eq("kode", staff.kode)
                         .maybeSingle();
                     if (gradeRequestId !== profileGradeRequestId) return;
@@ -339,10 +339,8 @@
                         const grade = String(teacher?.grade_fee || "").trim().toUpperCase();
                         const starsByGrade = { A: 5, "B+": 4.5, B: 4, "C+": 3.5, C: 3, D: 2 };
                         const stars = starsByGrade[grade];
+                        const indicators = [];
                         if (stars) {
-                            const gradeLabel = document.createElement("span");
-                            gradeLabel.className = "profile-grade-label";
-                            gradeLabel.textContent = `Grade ${grade}`;
                             const rating = document.createElement("span");
                             rating.className = "profile-grade-stars";
                             rating.setAttribute("aria-label", `${stars} dari 5 bintang`);
@@ -357,9 +355,19 @@
                                 halfStar.textContent = "★";
                                 rating.append(halfStar);
                             }
+                            indicators.push(rating);
+                        }
+                        if (teacher?.istraining === true || String(teacher?.istraining).toLowerCase() === "true") {
+                            const training = document.createElement("span");
+                            training.className = "profile-training-badge";
+                            training.setAttribute("aria-label", "Status training");
+                            training.innerHTML = '<span aria-hidden="true">&#127891;</span><span>TRAINING</span>';
+                            indicators.push(training);
+                        }
+                        if (indicators.length) {
                             // Replace in one operation so repeated auth/profile loads
-                            // cannot accumulate a second label or star group.
-                            gradeElement.replaceChildren(gradeLabel, rating);
+                            // cannot accumulate duplicate indicators.
+                            gradeElement.replaceChildren(...indicators);
                             gradeElement.hidden = false;
                         }
                     }
