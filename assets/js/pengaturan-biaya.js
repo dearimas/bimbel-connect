@@ -74,7 +74,7 @@ function classSort(row) {
 function tariffRow(row, kind) {
     const id = row.kode ?? "";
     const qty = Number(row.qty) || 0;
-    return `<tr><td>${kind === "REG" ? "Bulanan" : `${qty} pertemuan`}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td><td><button class="secondary-button cost-button cost-edit-button" type="button" data-edit-tariff="${costEscape(id)}" data-edit-kind="${kind}">Edit</button></td></tr>`;
+    return `<tr><td>${kind === "REG" ? "Bulanan" : `${qty} pertemuan`}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td><td><button class="secondary-button cost-button cost-edit-button" type="button" data-edit-tariff="${costEscape(id)}" data-edit-nominal="${costEscape(row.nominal)}" data-edit-date="${costEscape(String(row.tanggal_berlaku || "").slice(0, 10))}">Edit</button></td></tr>`;
 }
 
 function renderGroupedTariffs(rows, kind) {
@@ -231,23 +231,13 @@ function openTariffDialog(mode) {
     cost$("tariffDialog").showModal();
 }
 
-function openEditTariff(code) {
-    const tariff = costState.tariffs.find((row) => String(row.kode ?? "") === String(code));
-    if (!tariff) {
-        costMessage("Tarif yang dipilih tidak ditemukan. Muat ulang daftar tarif lalu coba lagi.", "error");
-        return;
-    }
-    const tariffCode = String(tariff.kode ?? "");
-    if (!tariffCode) {
-        costMessage("Kode tarif tidak tersedia dari owner_tarif_list; tarif ini tidak dapat diedit.", "error");
-        return;
-    }
+function openEditTariff(tariffCode, nominal, effectiveDate) {
     costState.formMode = "EDIT";
-    costState.editTariffCode = tariffCode;
+    costState.editTariffCode = String(tariffCode ?? "");
     cost$("tariffForm").reset();
     cost$("tariffFormMessage").textContent = "";
     cost$("tariffDialogTitle").textContent = "Edit Tarif";
-    cost$("tariffCode").value = tariffCode;
+    cost$("tariffCode").value = costState.editTariffCode;
     cost$("tariffCodeField").hidden = false;
     cost$("packageTypeField").hidden = true;
     cost$("quantityField").hidden = true;
@@ -255,8 +245,8 @@ function openEditTariff(code) {
     cost$("packageType").required = false;
     cost$("packageQty").required = false;
     cost$("classCode").required = false;
-    cost$("tariffAmount").value = costDigits.format(Number(tariff.nominal) || 0);
-    cost$("effectiveDate").value = String(tariff.tanggal_berlaku || "").slice(0, 10);
+    cost$("tariffAmount").value = costDigits.format(Number(nominal) || 0);
+    cost$("effectiveDate").value = String(effectiveDate || "").slice(0, 10);
     cost$("saveTariffButton").textContent = "Simpan Perubahan";
     cost$("tariffDialog").showModal();
 }
@@ -351,7 +341,7 @@ async function initCostPage() {
     cost$("addPackageButton").addEventListener("click", () => openTariffDialog("PACKAGE"));
     [cost$("regTableWrap"), cost$("packageTableWrap")].forEach((container) => container.addEventListener("click", (event) => {
         const button = event.target.closest("[data-edit-tariff]");
-        if (button) openEditTariff(button.dataset.editTariff);
+        if (button) openEditTariff(button.dataset.editTariff, button.dataset.editNominal, button.dataset.editDate);
     }));
     cost$("tariffForm").addEventListener("submit", (event) => { void saveTariff(event); });
     [cost$("registrationAmount"), cost$("tariffAmount")].forEach((input) => input.addEventListener("input", () => formatAmountInput(input)));
