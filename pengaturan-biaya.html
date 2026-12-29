@@ -50,8 +50,9 @@
     <form id="tariffForm" class="cost-dialog-form">
       <header class="cost-dialog-heading"><div><p class="cost-eyebrow">Tarif baru</p><h2 id="tariffDialogTitle">Tambah Tarif</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Tutup">×</button></header>
       <p id="tariffFormMessage" class="cost-form-message" role="alert"></p>
+      <label class="cost-field" id="tariffCodeField" for="tariffCode" hidden>Kode tarif<input id="tariffCode" type="text" readonly aria-readonly="true"></label>
       <label class="cost-field" id="packageTypeField" for="packageType" hidden>Jenis paket<select id="packageType"><option value="PRI">PRI · Privat</option><option value="PRK">PRK · Privat Kelompok</option></select></label>
-      <label class="cost-field" for="classCode">Kelas<select id="classCode" required disabled><option value="">Memuat kelas...</option></select></label>
+      <label class="cost-field" id="tariffClassField" for="classCode">Kelas<select id="classCode" required disabled><option value="">Memuat kelas...</option></select></label>
       <label class="cost-field" id="quantityField" for="packageQty" hidden>Jumlah pertemuan<input id="packageQty" type="number" inputmode="numeric" min="1" step="1" value="1"></label>
       <label class="cost-field" for="tariffAmount">Nominal (Rupiah)<input id="tariffAmount" type="text" inputmode="numeric" autocomplete="off" placeholder="Contoh: 500.000" required></label>
       <label class="cost-field" for="effectiveDate">Tanggal mulai berlaku<input id="effectiveDate" type="date" required></label>

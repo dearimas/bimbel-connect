@@ -4,7 +4,7 @@ const COST_SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const COST_SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const costDb = window.supabase.createClient(COST_SUPABASE_URL, COST_SUPABASE_KEY);
 const cost$ = (id) => document.getElementById(id);
-const costState = { staff: null, classes: [], tariffs: [], formMode: "REG", loadingTariffs: false };
+const costState = { staff: null, classes: [], tariffs: [], formMode: "REG", editTariffCode: null, loadingTariffs: false };
 const costCurrency = new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", maximumFractionDigits: 0 });
 const costDigits = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 });
 const costEscape = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
@@ -72,7 +72,7 @@ function classSort(row) {
 }
 
 function tariffRow(row, kind) {
-    const id = row.id ?? row.kode ?? "";
+    const id = row.kode ?? "";
     const qty = Number(row.qty) || 0;
     return `<tr><td>${kind === "REG" ? "Bulanan" : `${qty} pertemuan`}</td><td>${formatCost(row.nominal)}</td><td>${costEscape(formatEffectiveDate(row.tanggal_berlaku))}</td><td>${statusCost(row.aktif)}</td><td><button class="secondary-button cost-button cost-edit-button" type="button" data-edit-tariff="${costEscape(id)}" data-edit-kind="${kind}">Edit</button></td></tr>`;
 }
@@ -117,9 +117,6 @@ function renderTariffs() {
     cost$("packageState").hidden = packages.length > 0;
     if (!reg.length) cost$("regState").textContent = "Belum ada tarif REG.";
     if (!packages.length) cost$("packageState").textContent = "Belum ada harga paket PRI/PRK.";
-    document.querySelectorAll("[data-edit-tariff]").forEach((button) => button.addEventListener("click", () => {
-        costMessage("Edit belum tersedia karena RPC khusus Owner untuk memeriksa pemakaian tarif belum disiapkan. Status pemakaian belum diperiksa; setelah RPC tersedia, tarif yang sudah dipakai tidak dapat diubah dan Owner perlu membuat tarif baru.", "error");
-    }));
 }
 
 async function loadRegistrationFee() {
@@ -214,14 +211,19 @@ async function saveRegistrationFee(event) {
 
 function openTariffDialog(mode) {
     costState.formMode = mode;
+    costState.editTariffCode = null;
     cost$("tariffForm").reset();
     cost$("tariffFormMessage").textContent = "";
     const isPackage = mode === "PACKAGE";
+    cost$("tariffCodeField").hidden = true;
+    cost$("tariffClassField").hidden = false;
     cost$("tariffDialogTitle").textContent = isPackage ? "Tambah Harga Paket PRI/PRK" : "Tambah Tarif REG Bulanan";
+    cost$("saveTariffButton").textContent = "Simpan Tarif";
     cost$("packageTypeField").hidden = !isPackage;
     cost$("packageType").required = isPackage;
     cost$("quantityField").hidden = !isPackage;
     cost$("packageQty").required = isPackage;
+    cost$("classCode").required = true;
     cost$("packageQty").value = "1";
     cost$("classCode").value = "";
     cost$("tariffAmount").value = "";
@@ -229,14 +231,72 @@ function openTariffDialog(mode) {
     cost$("tariffDialog").showModal();
 }
 
+function openEditTariff(code) {
+    const tariff = costState.tariffs.find((row) => String(row.kode ?? "") === String(code));
+    if (!tariff) {
+        costMessage("Tarif yang dipilih tidak ditemukan. Muat ulang daftar tarif lalu coba lagi.", "error");
+        return;
+    }
+    const tariffCode = String(tariff.kode ?? "");
+    if (!tariffCode) {
+        costMessage("Kode tarif tidak tersedia dari owner_tarif_list; tarif ini tidak dapat diedit.", "error");
+        return;
+    }
+    costState.formMode = "EDIT";
+    costState.editTariffCode = tariffCode;
+    cost$("tariffForm").reset();
+    cost$("tariffFormMessage").textContent = "";
+    cost$("tariffDialogTitle").textContent = "Edit Tarif";
+    cost$("tariffCode").value = tariffCode;
+    cost$("tariffCodeField").hidden = false;
+    cost$("packageTypeField").hidden = true;
+    cost$("quantityField").hidden = true;
+    cost$("tariffClassField").hidden = true;
+    cost$("packageType").required = false;
+    cost$("packageQty").required = false;
+    cost$("classCode").required = false;
+    cost$("tariffAmount").value = costDigits.format(Number(tariff.nominal) || 0);
+    cost$("effectiveDate").value = String(tariff.tanggal_berlaku || "").slice(0, 10);
+    cost$("saveTariffButton").textContent = "Simpan Perubahan";
+    cost$("tariffDialog").showModal();
+}
+
 async function saveTariff(event) {
     event.preventDefault();
-    const kind = costState.formMode === "REG" ? "REG" : cost$("packageType").value;
-    const classCode = cost$("classCode").value;
+    const message = cost$("tariffFormMessage");
     const nominal = readAmount(cost$("tariffAmount").value);
     const effectiveDate = cost$("effectiveDate").value;
+    if (!Number.isSafeInteger(nominal) || nominal <= 0) { message.textContent = "Nominal harus lebih besar dari Rp 0."; return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) { message.textContent = "Tanggal mulai berlaku wajib diisi."; return; }
+
+    if (costState.formMode === "EDIT") {
+        if (!costState.editTariffCode) { message.textContent = "Kode tarif tidak tersedia. Tutup form dan pilih tarif kembali."; return; }
+        const button = cost$("saveTariffButton");
+        button.disabled = true;
+        button.textContent = "Menyimpan...";
+        message.textContent = "";
+        try {
+            const { error } = await costDb.rpc("owner_tarif_update", {
+                p_kode: costState.editTariffCode,
+                p_nominal: nominal,
+                p_tanggal_berlaku: effectiveDate
+            });
+            if (error) throw new Error(costRpcError(error, "owner_tarif_update"));
+            cost$("tariffDialog").close();
+            costMessage("Tarif berhasil diperbarui.", "success");
+            await loadTariffs();
+        } catch (error) {
+            message.textContent = error.message || "Tarif gagal diperbarui.";
+        } finally {
+            button.disabled = false;
+            button.textContent = "Simpan Perubahan";
+        }
+        return;
+    }
+
+    const kind = costState.formMode === "REG" ? "REG" : cost$("packageType").value;
+    const classCode = cost$("classCode").value;
     const qty = costState.formMode === "REG" ? 1 : Number(cost$("packageQty").value);
-    const message = cost$("tariffFormMessage");
     if (!["REG", "PRI", "PRK"].includes(kind)) { message.textContent = "Pilih jenis tarif yang valid."; return; }
     if (!classCode || !costState.classes.some((row) => String(row.kode) === classCode)) { message.textContent = "Pilih kelas aktif dari daftar."; return; }
     if (!Number.isSafeInteger(qty) || qty < 1) { message.textContent = "Jumlah pertemuan harus berupa bilangan bulat minimal 1."; return; }
@@ -289,6 +349,10 @@ async function initCostPage() {
     cost$("registrationForm").addEventListener("submit", (event) => { void saveRegistrationFee(event); });
     cost$("addRegButton").addEventListener("click", () => openTariffDialog("REG"));
     cost$("addPackageButton").addEventListener("click", () => openTariffDialog("PACKAGE"));
+    [cost$("regTableWrap"), cost$("packageTableWrap")].forEach((container) => container.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-edit-tariff]");
+        if (button) openEditTariff(button.dataset.editTariff);
+    }));
     cost$("tariffForm").addEventListener("submit", (event) => { void saveTariff(event); });
     [cost$("registrationAmount"), cost$("tariffAmount")].forEach((input) => input.addEventListener("input", () => formatAmountInput(input)));
     document.querySelectorAll("[data-close-dialog]").forEach((button) => button.addEventListener("click", () => cost$("tariffDialog").close()));
