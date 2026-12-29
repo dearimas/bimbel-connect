@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { staff: null, rows: [], currentStudent: null, classes: [], guidance: [], searchTimer: null, listRequest: 0 };
+const state = { staff: null, sessionValid: false, rows: [], currentStudent: null, classes: [], guidance: [], searchTimer: null, listRequest: 0 };
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const valueOrDash = (value) => value === null || value === undefined || value === "" ? "—" : value;
 
@@ -36,6 +36,45 @@ function rowsFromRpc(data, rpcName) {
         try { rows = JSON.parse(rows); } catch (_) { throw new Error(`Format respons ${rpcName} tidak valid.`); }
     }
     if (!Array.isArray(rows)) throw new Error(`Format respons ${rpcName} harus berupa array.`);
+    return rows;
+}
+
+function rpcFailureMessage(error) {
+    if (error?.code === "42501" || /permission denied|not allowed|akses ditolak/i.test(error?.message || "")) return "Akses tidak diizinkan untuk memuat data Buku Induk Siswa.";
+    if (error?.status === 401 || error?.code === "PGRST301" || /jwt expired|invalid jwt|not authenticated/i.test(error?.message || "")) return "Sesi login berakhir. Silakan login kembali.";
+    return error?.message || "Gagal memuat data siswa. Silakan coba kembali.";
+}
+
+function nullWhenUnselected(value) {
+    if (value === undefined || value === null) return null;
+    const normalized = String(value).trim();
+    if (!normalized || /^(semua|all|null)$/i.test(normalized)) return null;
+    return normalized;
+}
+
+function listParameters({ search = null, classCode = null, status = null, guidance = null } = {}) {
+    const normalizedStatus = nullWhenUnselected(status);
+    return {
+        p_search: nullWhenUnselected(search),
+        p_kelas_kode: nullWhenUnselected(classCode),
+        p_status: normalizedStatus && /^(aktif|nonaktif)$/i.test(normalizedStatus) ? normalizedStatus.toLowerCase() : null,
+        p_jenis_bimbingan: nullWhenUnselected(guidance)
+    };
+}
+
+async function callStudentList(parameters) {
+    if (!state.sessionValid) throw new Error("Sesi login berakhir. Silakan login kembali.");
+    console.info("[Buku Induk] Parameter buku_induk_siswa_list:", {
+        ...parameters,
+        p_search: parameters.p_search === null ? null : "[terisi]"
+    });
+    const { data, error } = await supabaseClient.rpc("buku_induk_siswa_list", parameters);
+    if (error) {
+        console.error("[Buku Induk] Error RPC buku_induk_siswa_list lengkap:", error);
+        throw error;
+    }
+    const rows = rowsFromRpc(data, "buku_induk_siswa_list");
+    console.info("[Buku Induk] Jumlah baris buku_induk_siswa_list:", rows.length);
     return rows;
 }
 
@@ -79,31 +118,30 @@ function renderStudents(rows) {
     $("studentCards").hidden = !hasRows;
     $("listState").hidden = hasRows;
     $("resultCount").textContent = `${state.rows.length} siswa ditampilkan`;
-    if (!hasRows) $("listState").textContent = "Tidak ada siswa yang sesuai dengan pencarian dan filter.";
+    if (!hasRows) {
+        const filtered = Boolean($("studentSearch").value.trim() || $("classFilter").value || $("statusFilter").value || $("guidanceFilter").value);
+        $("listState").textContent = filtered ? "Tidak ada siswa yang sesuai dengan pencarian dan filter." : "Tidak ada siswa.";
+    }
 }
 
-async function requestStudents({ search = null, classCode = null, status = null, guidance = null } = {}) {
+async function requestStudents(filters = null) {
+    const parameters = filters === null
+        ? { p_search: null, p_kelas_kode: null, p_status: null, p_jenis_bimbingan: null }
+        : listParameters(filters);
     const requestId = ++state.listRequest;
     $("listState").hidden = false;
     $("listState").textContent = "Memuat data siswa...";
     $("studentTableWrap").hidden = true;
     $("studentCards").hidden = true;
     try {
-        const { data, error } = await supabaseClient.rpc("buku_induk_siswa_list", {
-            p_search: search,
-            p_kelas_kode: classCode,
-            p_status: status,
-            p_jenis_bimbingan: guidance
-        });
-        if (error) throw error;
+        const rows = await callStudentList(parameters);
         if (requestId !== state.listRequest) return [];
-        const rows = sortedRows(rowsFromRpc(data, "buku_induk_siswa_list"));
-        renderStudents(rows);
+        renderStudents(sortedRows(rows));
         return rows;
     } catch (error) {
         if (requestId === state.listRequest) {
             $("listState").hidden = false;
-            $("listState").textContent = error.message || "Daftar siswa gagal dimuat.";
+            $("listState").textContent = rpcFailureMessage(error);
             $("resultCount").textContent = "Daftar siswa tidak tersedia";
         }
         throw error;
@@ -111,14 +149,9 @@ async function requestStudents({ search = null, classCode = null, status = null,
 }
 
 async function loadSummary() {
-    try {
-        const rows = await requestStudents();
-        $("activeCount").textContent = rows.filter((row) => isActive(row.aktif)).length.toLocaleString("id-ID");
-        $("inactiveCount").textContent = rows.filter((row) => !isActive(row.aktif)).length.toLocaleString("id-ID");
-    } catch (_) {
-        $("activeCount").textContent = "—";
-        $("inactiveCount").textContent = "—";
-    }
+    const rows = await requestStudents(null);
+    $("activeCount").textContent = rows.filter((row) => isActive(row.aktif)).length.toLocaleString("id-ID");
+    $("inactiveCount").textContent = rows.filter((row) => !isActive(row.aktif)).length.toLocaleString("id-ID");
 }
 
 function currentFilters() {
@@ -233,7 +266,7 @@ async function saveAcademicChange(event) {
         setMessage("Perubahan akademik siswa berhasil disimpan.", "success");
         await requestStudents(currentFilters());
     } catch (error) {
-        setMessage(error.message || "Perubahan akademik tidak dapat disimpan.", "error");
+        setMessage(rpcFailureMessage(error), "error");
     } finally {
         button.disabled = false;
         button.textContent = "Simpan perubahan";
@@ -245,14 +278,7 @@ async function printActiveStudents() {
     button.disabled = true;
     button.textContent = "Menyiapkan cetak...";
     try {
-        const { data, error } = await supabaseClient.rpc("buku_induk_siswa_list", {
-            p_search: null,
-            p_kelas_kode: null,
-            p_status: "aktif",
-            p_jenis_bimbingan: null
-        });
-        if (error) throw error;
-        const rows = sortedRows(rowsFromRpc(data, "buku_induk_siswa_list"));
+        const rows = sortedRows(await callStudentList(listParameters({ status: "aktif" })));
         const activeRows = rows.filter((row) => isActive(row.aktif));
         $("printRows").innerHTML = activeRows.map((row, index) => `<tr><td>${index + 1}</td><td>${esc(row.kode)}</td><td>${esc(row.nama)}</td><td>${esc(row.kelas_nama)}</td><td>${esc(row.pilihan_bimbingan)}</td><td>${esc(formatDate(row.tanggal_daftar))}</td><td>${esc(row.nomor_pendaftaran)}</td></tr>`).join("");
         $("printDate").textContent = formatDate(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), { day: "2-digit", month: "long", year: "numeric" });
@@ -260,7 +286,7 @@ async function printActiveStudents() {
         window.print();
         await requestStudents(currentFilters());
     } catch (error) {
-        setMessage(error.message || "Data siswa aktif untuk cetak gagal dimuat.", "error");
+        setMessage(rpcFailureMessage(error), "error");
     } finally {
         button.disabled = false;
         button.textContent = "Cetak Buku Induk";
@@ -269,15 +295,37 @@ async function printActiveStudents() {
 
 async function init() {
     const { data: { session }, error: sessionError } = await supabaseClient.auth.getSession();
-    if (sessionError) throw sessionError;
-    if (!session) { window.location.replace("index.html"); return; }
+    let sessionValid = !sessionError && Boolean(session?.user?.id && session?.access_token);
+    if (sessionValid) {
+        const { data: userResult, error: userError } = await supabaseClient.auth.getUser();
+        sessionValid = !userError && Boolean(userResult?.user?.id) && userResult.user.id === session.user.id;
+        if (userError) console.error("[Buku Induk] Validasi pengguna sesi gagal:", userError);
+    }
+    console.info("[Buku Induk] Status sesi login:", sessionValid ? "valid" : "tidak valid");
+    if (sessionError) console.error("[Buku Induk] Pemeriksaan sesi gagal:", sessionError);
+    if (!sessionValid) {
+        setMessage("Sesi login berakhir. Silakan login kembali.", "error");
+        window.setTimeout(() => window.location.replace("index.html"), 1200);
+        return;
+    }
+    state.sessionValid = true;
     const { data: staff, error } = await supabaseClient.from("staff")
         .select("kode,nama,email,level").eq("email", session.user.email).maybeSingle();
     if (error) throw error;
-    if (!staff || ![3, 4].includes(Number(staff.level))) { window.location.replace("dashboard.html"); return; }
+    if (!staff || ![3, 4].includes(Number(staff.level))) {
+        state.sessionValid = false;
+        setMessage("Akses tidak diizinkan. Buku Induk Siswa hanya tersedia untuk Admin Harian dan Owner.", "error");
+        window.setTimeout(() => window.location.replace("dashboard.html"), 1500);
+        return;
+    }
     state.staff = staff;
     $("profileDetail").textContent = `${staff.nama || staff.kode} · Level ${staff.level}`;
-    await loadMasters();
+    try {
+        await loadMasters();
+    } catch (error) {
+        console.error("[Buku Induk] Master filter gagal dimuat; tetap memuat daftar melalui RPC:", error);
+        setMessage("Pilihan filter master belum tersedia. Daftar siswa tetap dimuat melalui RPC.", "error");
+    }
     $("filterForm").addEventListener("submit", (event) => event.preventDefault());
     $("filterForm").addEventListener("reset", () => window.setTimeout(refreshList, 0));
     $("studentSearch").addEventListener("input", () => {
@@ -299,5 +347,5 @@ async function init() {
 init().catch((error) => {
     console.error("Buku Induk Siswa gagal dimuat:", error);
     $("listState").hidden = false;
-    $("listState").textContent = error.message || "Halaman Buku Induk gagal dimuat. Periksa sesi dan akses akun.";
+    $("listState").textContent = rpcFailureMessage(error);
 });
