@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#4f7cff">
+    <title>Buku Induk Siswa - Bimbel Connect</title>
+    <link rel="icon" href="icon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/dashboard.css">
+    <link rel="stylesheet" href="assets/css/kbm.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
+    <link rel="stylesheet" href="assets/css/app-theme.css">
+    <link rel="stylesheet" href="assets/css/buku-induk.css">
+</head>
+<body class="internal-page">
+    <div class="page">
+        <header class="internal-hero">
+            <div class="internal-head-top"><a class="internal-back" href="dashboard.html">← Kembali ke Dashboard</a></div>
+            <div class="internal-title-row"><span class="internal-title-icon" aria-hidden="true">BI</span><div><p class="internal-eyebrow">Administrasi siswa</p><h1>Buku Induk Siswa</h1><div class="profile-detail" id="profileDetail">Memeriksa akses...</div></div></div>
+        </header>
+        <main class="content book-content">
+            <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+            <section class="book-summary" aria-label="Ringkasan siswa">
+                <article class="summary-card active-summary"><span>Siswa aktif</span><strong id="activeCount">—</strong></article>
+                <article class="summary-card inactive-summary"><span>Siswa nonaktif</span><strong id="inactiveCount">—</strong></article>
+                <button id="printBookButton" class="primary-button print-button" type="button">Cetak Buku Induk</button>
+            </section>
+            <section class="book-panel">
+                <div class="book-panel-heading"><div><h2>Daftar Siswa</h2><p id="resultCount">Memuat daftar siswa...</p></div></div>
+                <form id="filterForm" class="book-filters">
+                    <label class="book-field search-field">Cari siswa<input id="studentSearch" type="search" autocomplete="off" placeholder="Nama, kode siswa, atau nomor pendaftaran"></label>
+                    <label class="book-field">Kelas<select id="classFilter"><option value="">Semua kelas</option></select></label>
+                    <label class="book-field">Status<select id="statusFilter"><option value="">Semua</option><option value="aktif">Aktif</option><option value="nonaktif">Nonaktif</option></select></label>
+                    <label class="book-field">Jenis bimbingan<select id="guidanceFilter"><option value="">Semua jenis</option></select></label>
+                    <button class="secondary-button book-reset" type="reset">Reset filter</button>
+                </form>
+                <div id="listState" class="book-state">Memuat data siswa...</div>
+                <div id="studentTableWrap" class="book-table-wrap" hidden>
+                    <table class="book-table"><thead><tr><th>No.</th><th>Nama siswa</th><th>Kode siswa</th><th>Kelas</th><th>Jenis bimbingan</th><th>Tanggal pendaftaran</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="studentRows"></tbody></table>
+                </div>
+                <div id="studentCards" class="student-cards" hidden></div>
+            </section>
+        </main>
+        <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    </div>
+    <dialog id="studentDialog" class="book-dialog" aria-labelledby="detailTitle">
+        <div class="book-dialog-inner">
+            <header class="book-dialog-heading"><div><p class="internal-eyebrow">Buku induk</p><h2 id="detailTitle">Detail Siswa</h2></div><button class="dialog-close" type="button" data-close-detail aria-label="Tutup">×</button></header>
+            <div id="detailState" class="book-state">Memuat detail siswa...</div>
+            <div id="detailContent" hidden>
+                <section class="detail-section"><h3>Identitas</h3><dl id="identityFields" class="identity-grid"></dl><div class="owner-edit" id="identityEditWrap" hidden><h4>Edit identitas siswa</h4><div class="form-grid" id="identityEditFields"></div><button id="saveIdentityButton" class="primary-button" type="button">Simpan identitas</button></div></section>
+                <section class="detail-section"><h3>Riwayat Akademik</h3><div id="academicHistory" class="history-list"></div>
+                    <form id="academicForm" class="academic-form" hidden>
+                        <h4>Perubahan akademik</h4>
+                        <label class="book-field">Kelas baru<select id="newClass" required></select></label>
+                        <label class="book-field">Jenis bimbingan baru<select id="newGuidance" required></select></label>
+                        <label class="book-field">Tanggal efektif<input id="effectiveDate" type="date" required></label>
+                        <label class="book-field wide-field">Catatan perubahan<textarea id="changeNote" rows="3"></textarea></label>
+                        <button id="saveAcademicButton" class="primary-button" type="submit">Simpan perubahan</button>
+                    </form>
+                </section>
+                <section class="detail-section"><h3>Riwayat Administrasi</h3><p class="admin-history-note">Informasi administrasi yang tersedia ditampilkan pada bagian identitas dan pendaftaran siswa. Data pembayaran tidak dimuat sebagai riwayat Buku Induk.</p></section>
+            </div>
+        </div>
+    </dialog>
+    <section id="printArea" class="print-area" aria-hidden="true">
+        <header><strong>Bimbingan Belajar Connect</strong><h1>Buku Induk Siswa</h1><p>Tanggal cetak: <span id="printDate"></span></p></header>
+        <table><thead><tr><th>No.</th><th>Kode siswa</th><th>Nama siswa</th><th>Kelas</th><th>Jenis bimbingan</th><th>Tanggal pendaftaran</th><th>Nomor pendaftaran</th></tr></thead><tbody id="printRows"></tbody></table>
+        <footer><span id="printStudentCount"></span><span class="page-count">Halaman <span class="page-number"></span></span></footer>
+    </section>
+    <script src="assets/js/buku-induk.js"></script>
+</body>
+</html>
