@@ -54,10 +54,16 @@ function nullWhenUnselected(value) {
 
 function listParameters({ search = null, classCode = null, status = null, guidance = null } = {}) {
     const normalizedStatus = nullWhenUnselected(status);
+    const validStatuses = ["SEMUA", "AKTIF", "NONAKTIF"];
+
+    const finalStatus = normalizedStatus
+        ? normalizedStatus.toUpperCase()
+        : "SEMUA";
+
     return {
         p_search: nullWhenUnselected(search),
         p_kelas_kode: nullWhenUnselected(classCode),
-        p_status: normalizedStatus && /^(aktif|nonaktif)$/i.test(normalizedStatus) ? normalizedStatus.toLowerCase() : null,
+        p_status: validStatuses.includes(finalStatus) ? finalStatus : "SEMUA",
         p_jenis_bimbingan: nullWhenUnselected(guidance)
     };
 }
@@ -126,7 +132,7 @@ function renderStudents(rows) {
 
 async function requestStudents(filters = null) {
     const parameters = filters === null
-        ? { p_search: null, p_kelas_kode: null, p_status: null, p_jenis_bimbingan: null }
+        ? { p_search: null, p_kelas_kode: null, p_status: "SEMUA", p_jenis_bimbingan: null }
         : listParameters(filters);
     const requestId = ++state.listRequest;
     $("listState").hidden = false;
@@ -278,7 +284,7 @@ async function printActiveStudents() {
     button.disabled = true;
     button.textContent = "Menyiapkan cetak...";
     try {
-        const rows = sortedRows(await callStudentList(listParameters({ status: "aktif" })));
+        const rows = sortedRows(await callStudentList(listParameters({ status: "AKTIF" })));
         const activeRows = rows.filter((row) => isActive(row.aktif));
         $("printRows").innerHTML = activeRows.map((row, index) => `<tr><td>${index + 1}</td><td>${esc(row.kode)}</td><td>${esc(row.nama)}</td><td>${esc(row.kelas_nama)}</td><td>${esc(row.pilihan_bimbingan)}</td><td>${esc(formatDate(row.tanggal_daftar))}</td><td>${esc(row.nomor_pendaftaran)}</td></tr>`).join("");
         $("printDate").textContent = formatDate(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" }), { day: "2-digit", month: "long", year: "numeric" });
