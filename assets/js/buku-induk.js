@@ -4,7 +4,14 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { staff: null, sessionValid: false, rows: [], currentStudent: null, classes: [], guidance: [], searchTimer: null, listRequest: 0 };
+const state = { staff: null, sessionValid: false, rows: [], currentStudent: null, currentStudentDetail: null, classes: [], guidance: [], searchTimer: null, listRequest: 0 };
+const identityFields = [
+    ["p_nama", "Nama", "text"], ["p_panggilan", "Panggilan", "text"], ["p_tempat_lahir", "Tempat lahir", "text"],
+    ["p_tanggal_lahir", "Tanggal lahir", "date"], ["p_jenis_kelamin", "Jenis kelamin", "text"],
+    ["p_alamat", "Alamat siswa", "textarea"], ["p_alamat_ortu", "Alamat orang tua", "textarea"], ["p_kota", "Kota", "text"],
+    ["p_sekolah", "Sekolah", "text"], ["p_nama_ortu", "Nama orang tua", "text"], ["p_no_hp_ortu", "Nomor HP orang tua", "tel"],
+    ["p_no_hp", "Nomor HP siswa", "tel"], ["p_email", "Email", "email"], ["p_foto", "Foto", "text"], ["p_catatan", "Catatan", "textarea"]
+];
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const valueOrDash = (value) => value === null || value === undefined || value === "" ? "—" : value;
 
@@ -188,12 +195,70 @@ function renderIdentity(student) {
         ["Status", isActive(student.aktif) ? "Aktif" : "Nonaktif"], ["Catatan", student.catatan], ["Alamat orang tua", student.alamat_ortu]
     ];
     $("identityFields").innerHTML = fields.map(([label, value]) => identityField(label, value)).join("");
-    if (Number(state.staff.level) === 4) {
-        $("identityEditWrap").hidden = false;
-        $("identityEditFields").innerHTML = '<p class="identity-edit-unavailable">Edit identitas belum dapat diaktifkan karena proyek belum memiliki mekanisme update identitas siswa yang terverifikasi.</p>';
-        $("saveIdentityButton").hidden = true;
-    } else {
-        $("identityEditWrap").hidden = true;
+    const owner = Number(state.staff?.level) === 4;
+    $("identityEditControls").hidden = !owner;
+    $("identityEditForm").hidden = true;
+    $("identityEditMessage").textContent = "";
+    $("identityEditMessage").className = "identity-edit-message";
+    $("identityEditFields").innerHTML = identityFields.map(([key, label, type]) => {
+        const id = `identity-${key}`;
+        const value = key === "p_tanggal_lahir" ? dateInputValue(student.tanggal_lahir) : String(student[key.slice(2)] ?? "");
+        const control = type === "textarea"
+            ? `<textarea id="${id}" name="${key}" rows="3">${esc(value)}</textarea>`
+            : `<input id="${id}" name="${key}" type="${type}" value="${esc(value)}">`;
+        return `<label class="book-field${type === "textarea" ? " wide-field" : ""}" for="${id}">${label}${control}</label>`;
+    }).join("");
+}
+
+function setIdentityMessage(message = "", kind = "") {
+    const element = $("identityEditMessage");
+    element.textContent = message;
+    element.className = `identity-edit-message${kind ? ` ${kind}` : ""}`;
+}
+
+function openIdentityEditor() {
+    if (Number(state.staff?.level) !== 4 || !state.currentStudent) return;
+    $("identityEditForm").hidden = false;
+    $("editIdentityButton").hidden = true;
+    setIdentityMessage();
+}
+
+function cancelIdentityEdit() {
+    if (state.currentStudentDetail) renderIdentity(state.currentStudentDetail);
+}
+
+async function saveIdentity(event) {
+    event.preventDefault();
+    if (Number(state.staff?.level) !== 4 || !state.currentStudent) return;
+    const form = $("identityEditForm");
+    const button = $("saveIdentityButton");
+    const params = { p_siswa_kode: state.currentStudent };
+    try {
+        identityFields.forEach(([key, , type]) => {
+            const raw = form.elements[key].value.trim();
+            params[key] = raw || null;
+            if (type === "date" && raw && !/^\d{4}-\d{2}-\d{2}$/.test(raw)) throw new Error("Tanggal lahir tidak valid.");
+        });
+        button.disabled = true;
+        $("cancelIdentityButton").disabled = true;
+        button.textContent = "Menyimpan...";
+        setIdentityMessage("Menyimpan perubahan identitas...", "loading");
+        const { error } = await supabaseClient.rpc("owner_buku_induk_identitas_update", params);
+        if (error) throw error;
+        const current = state.currentStudent;
+        $("identityEditForm").hidden = true;
+        $("editIdentityButton").hidden = false;
+        setIdentityMessage();
+        await openStudent(current);
+        await requestStudents(currentFilters());
+        setMessage("Identitas siswa berhasil disimpan.", "success");
+    } catch (error) {
+        const message = error?.message || "Gagal menyimpan identitas siswa. Silakan coba kembali.";
+        setIdentityMessage(`Gagal menyimpan identitas: ${message}`, "error");
+    } finally {
+        button.disabled = false;
+        $("cancelIdentityButton").disabled = false;
+        button.textContent = "Simpan identitas";
     }
 }
 
@@ -224,6 +289,7 @@ async function openStudent(code) {
         const student = detailRows[0];
         if (!student) throw new Error("Detail siswa tidak ditemukan.");
         state.currentStudent = student.kode;
+        state.currentStudentDetail = student;
         $("detailTitle").textContent = student.nama || "Detail Siswa";
         renderIdentity(student);
         renderHistory(historyRows);
@@ -344,6 +410,9 @@ async function init() {
         if (button) void openStudent(button.dataset.studentDetail);
     }));
     $("academicForm").addEventListener("submit", saveAcademicChange);
+    $("editIdentityButton").addEventListener("click", openIdentityEditor);
+    $("cancelIdentityButton").addEventListener("click", cancelIdentityEdit);
+    $("identityEditForm").addEventListener("submit", saveIdentity);
     $("printBookButton").addEventListener("click", printActiveStudents);
     $("studentDialog").addEventListener("click", (event) => { if (event.target === $("studentDialog")) $("studentDialog").close(); });
     $("studentDialog").querySelector("[data-close-detail]").addEventListener("click", () => $("studentDialog").close());

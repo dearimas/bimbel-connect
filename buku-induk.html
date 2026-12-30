@@ -51,7 +51,7 @@
             <header class="book-dialog-heading"><div><p class="internal-eyebrow">Buku induk</p><h2 id="detailTitle">Detail Siswa</h2></div><button class="dialog-close" type="button" data-close-detail aria-label="Tutup">×</button></header>
             <div id="detailState" class="book-state">Memuat detail siswa...</div>
             <div id="detailContent" hidden>
-                <section class="detail-section"><h3>Identitas</h3><dl id="identityFields" class="identity-grid"></dl><div class="owner-edit" id="identityEditWrap" hidden><h4>Edit identitas siswa</h4><div class="form-grid" id="identityEditFields"></div><button id="saveIdentityButton" class="primary-button" type="button">Simpan identitas</button></div></section>
+                <section class="detail-section"><h3>Identitas</h3><dl id="identityFields" class="identity-grid"></dl><div id="identityEditControls" class="identity-edit-controls" hidden><button id="editIdentityButton" class="secondary-button" type="button">Edit Identitas</button></div><form class="owner-edit" id="identityEditForm" hidden><h4>Edit identitas siswa</h4><div class="form-grid" id="identityEditFields"></div><div id="identityEditMessage" class="identity-edit-message" role="status" aria-live="polite"></div><div class="identity-edit-actions"><button id="saveIdentityButton" class="primary-button" type="submit">Simpan identitas</button><button id="cancelIdentityButton" class="secondary-button" type="button">Batal</button></div></form></section>
                 <section class="detail-section"><h3>Riwayat Akademik</h3><div id="academicHistory" class="history-list"></div>
                     <form id="academicForm" class="academic-form" hidden>
                         <h4>Perubahan akademik</h4>
