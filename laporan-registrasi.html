@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; img-src 'self' data: https://*.supabase.co; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; upgrade-insecure-requests">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#4f7cff">
+    <title>Laporan Registrasi Siswa - Bimbel Connect</title>
+    <link rel="icon" href="icon.ico">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="stylesheet" href="assets/css/laporan-registrasi.css">
+    <link rel="stylesheet" href="assets/css/internal-mobile.css">
+    <link rel="stylesheet" href="assets/css/app-theme.css">
+</head>
+<body class="internal-page registration-report-page">
+    <header class="top-section">
+        <div class="top-content">
+            <div class="brand-row">
+                <div class="brand"><img src="icon.ico" alt="Bimbel Connect"><span>Bimbingan Belajar Connect</span></div>
+                <a href="dashboard.html" class="back-button screen-only">← Kembali ke Dashboard</a>
+            </div>
+            <div class="page-heading">
+                <div class="heading-icon" aria-hidden="true">📋</div>
+                <div><h1>Laporan Registrasi Siswa</h1><p id="periodHeading">Memuat periode laporan...</p><p id="userHeading" class="report-user">Memeriksa akses...</p></div>
+            </div>
+        </div>
+    </header>
+    <main class="content report-content">
+        <div id="pageMessage" class="page-message" role="status" aria-live="polite"></div>
+        <section class="card filter-card screen-only" aria-labelledby="filterTitle">
+            <h2 class="card-title" id="filterTitle">Filter Laporan</h2>
+            <form id="filterForm">
+                <div class="filter-grid registration-filter-grid">
+                    <label class="field" for="startDate">Tanggal mulai<input id="startDate" type="date"></label>
+                    <label class="field" for="endDate">Tanggal selesai<input id="endDate" type="date"></label>
+                    <label class="field" for="classFilter">Kelas<select id="classFilter"><option value="">Semua kelas</option></select></label>
+                    <label class="field" for="guidanceFilter">Jenis bimbingan<select id="guidanceFilter"><option value="">Semua jenis</option></select></label>
+                    <label class="field" for="paymentStatusFilter">Status pembayaran<select id="paymentStatusFilter"><option value="SEMUA">Semua</option><option value="BELUM_DIBUAT">Tagihan Belum Dibuat</option><option value="BELUM_BAYAR">Belum Bayar</option><option value="SEBAGIAN">Sebagian</option><option value="LUNAS">Lunas</option></select></label>
+                    <label class="field" for="searchInput">Pencarian<input id="searchInput" type="search" autocomplete="off" placeholder="Nama, nomor pendaftaran, atau kode siswa"></label>
+                </div>
+                <div class="filter-actions">
+                    <button id="applyFilterButton" type="submit" class="primary-btn">Terapkan Filter</button>
+                    <button id="resetFilterButton" type="button" class="secondary-btn">Reset Filter</button>
+                    <button id="printButton" type="button" class="secondary-btn">Cetak</button>
+                    <button id="exportButton" type="button" class="secondary-btn">Export CSV</button>
+                </div>
+            </form>
+        </section>
+        <section class="report-print-heading print-only">
+            <h1>Laporan Registrasi Siswa</h1><p id="printDate"></p><p id="printFilters"></p>
+        </section>
+        <section class="summary-grid" aria-label="Ringkasan laporan">
+            <article class="summary-card"><span>Total pendaftar</span><strong id="totalRegistrants">0</strong></article>
+            <article class="summary-card"><span>Total tagihan pendaftaran</span><strong id="totalBilled">Rp 0</strong></article>
+            <article class="summary-card"><span>Total pembayaran teralokasi</span><strong id="totalPaid">Rp 0</strong></article>
+            <article class="summary-card"><span>Total sisa tagihan</span><strong id="totalOutstanding">Rp 0</strong></article>
+        </section>
+        <div class="report-actions-print print-only"><span id="printedPeriod"></span></div>
+        <section class="card report-card">
+            <div class="report-topbar"><div><h2 class="card-title">Daftar Pendaftaran</h2><p id="resultLabel" class="result-label">Memuat laporan...</p></div></div>
+            <div id="loadingState" class="report-state">Memuat laporan registrasi...</div>
+            <div id="tableWrap" class="table-wrap" hidden>
+                <table class="registration-table">
+                    <thead><tr><th>No.</th><th>Nomor pendaftaran</th><th>Nama siswa</th><th>Tanggal pendaftaran</th><th>Kelas</th><th>Jenis bimbingan</th><th>Tagihan pendaftaran</th><th>Terbayar</th><th>Sisa</th><th>Status pembayaran</th></tr></thead>
+                    <tbody id="reportRows"></tbody>
+                </table>
+            </div>
+            <div id="studentCards" class="registration-cards" hidden></div>
+        </section>
+        <section class="reconciliation-grid" aria-label="Rekap laporan">
+            <article class="card reconciliation-card"><h2 class="card-title">Pendaftar per kelas</h2><div id="classSummary" class="reconciliation-list"></div></article>
+            <article class="card reconciliation-card"><h2 class="card-title">Pendaftar per jenis bimbingan</h2><div id="guidanceSummary" class="reconciliation-list"></div></article>
+            <article class="card reconciliation-card"><h2 class="card-title">Status pembayaran</h2><div id="statusSummary" class="reconciliation-list"></div></article>
+        </section>
+    </main>
+    <footer class="app-footer"><img src="icon.ico" alt=""><span>Bimbingan Belajar Connect</span></footer>
+    <script src="assets/js/laporan-registrasi.js"></script>
+</body>
+</html>

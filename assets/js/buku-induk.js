@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { staff: null, sessionValid: false, rows: [], currentStudent: null, currentStudentDetail: null, classes: [], guidance: [], searchTimer: null, listRequest: 0 };
+const state = { staff: null, sessionValid: false, rows: [], currentStudent: null, currentStudentDetail: null, classes: [], guidance: [], searchTimer: null, listRequest: 0, promotionStudents: [], promotionSelected: new Set(), promotionLoading: false };
 const identityFields = [
     ["p_nama", "Nama", "text"], ["p_panggilan", "Panggilan", "text"], ["p_tempat_lahir", "Tempat lahir", "text"],
     ["p_tanggal_lahir", "Tanggal lahir", "date"], ["p_jenis_kelamin", "Jenis kelamin", "text"],
@@ -106,6 +106,8 @@ async function loadMasters() {
     $("guidanceFilter").insertAdjacentHTML("beforeend", guidanceOptions);
     $("newClass").innerHTML = '<option value="">Pilih kelas</option>' + classOptions;
     $("newGuidance").innerHTML = '<option value="">Pilih jenis bimbingan</option>' + guidanceOptions;
+    $("promotionSourceClass").innerHTML = '<option value="">Pilih kelas asal</option>' + classOptions;
+    $("promotionTargetClass").innerHTML = '<option value="">Pilih kelas tujuan</option>' + classOptions;
 }
 
 function statusMarkup(active) {
@@ -178,6 +180,158 @@ function currentFilters() {
 
 function refreshList() {
     void requestStudents(currentFilters()).catch((error) => console.error("Buku Induk: daftar siswa gagal dimuat", error));
+}
+
+function promotionSelectedRows() {
+    return state.promotionStudents.filter((row) => state.promotionSelected.has(String(row.kode)) && isActive(row.aktif));
+}
+
+function renderPromotionStudents() {
+    const rows = state.promotionStudents;
+    $("promotionStudentRows").innerHTML = rows.map((row) => `<tr><td><input type="checkbox" class="promotion-student-checkbox" data-promotion-student="${esc(row.kode)}" aria-label="Pilih ${esc(row.nama)}" ${state.promotionSelected.has(String(row.kode)) ? "checked" : ""}></td><td>${esc(row.kode)}</td><td>${esc(row.nama)}</td><td>${esc(row.kelas_nama)}</td><td>${esc(guidanceLabel(row.pilihan_bimbingan))}</td></tr>`).join("");
+    const hasRows = rows.length > 0;
+    $("promotionStudentTableWrap").hidden = !hasRows;
+    $("promotionStudentState").hidden = hasRows;
+    if (!hasRows && !$("promotionStudentState").textContent) $("promotionStudentState").textContent = "Tidak ada siswa aktif di kelas ini.";
+    renderPromotionPreview();
+}
+
+function renderPromotionPreview() {
+    const selected = promotionSelectedRows();
+    const sourceCode = $("promotionSourceClass").value;
+    const targetCode = $("promotionTargetClass").value;
+    const source = state.classes.find((row) => String(row.kode) === sourceCode);
+    const target = state.classes.find((row) => String(row.kode) === targetCode);
+    $("promotionSelectionCount").textContent = `${selected.length} siswa dipilih`;
+    if (!sourceCode) {
+        $("promotionPreview").textContent = "Pilih kelas asal dan siswa untuk melihat pratinjau.";
+        return;
+    }
+    const studentList = selected.length
+        ? `<ul>${selected.map((row) => `<li><strong>${esc(row.kode)} · ${esc(row.nama)}</strong><span>${esc(guidanceLabel(row.pilihan_bimbingan))}</span></li>`).join("")}</ul>`
+        : '<p>Belum ada siswa yang dipilih.</p>';
+    $("promotionPreview").innerHTML = `<p><strong>Kelas asal:</strong> ${esc(source?.nama || sourceCode)}<br><strong>Kelas tujuan:</strong> ${esc(target?.nama || targetCode || "Belum dipilih")}<br><strong>Jumlah siswa:</strong> ${selected.length}<br><strong>Tanggal efektif:</strong> ${esc($("promotionEffectiveDate").value ? formatDate($("promotionEffectiveDate").value) : "Belum diisi")}</p>${studentList}`;
+}
+
+function setPromotionMessage(message = "", kind = "") {
+    const element = $("promotionMessage");
+    element.textContent = message;
+    element.className = `identity-edit-message${kind ? ` ${kind}` : ""}`;
+}
+
+async function loadPromotionStudents() {
+    const sourceCode = $("promotionSourceClass").value;
+    state.promotionSelected.clear();
+    state.promotionStudents = [];
+    $("promotionStudentTableWrap").hidden = true;
+    if (!sourceCode) {
+        $("promotionStudentState").hidden = false;
+        $("promotionStudentState").textContent = "Pilih kelas asal untuk memuat siswa.";
+        renderPromotionPreview();
+        return;
+    }
+    $("promotionStudentState").hidden = false;
+    $("promotionStudentState").textContent = "Memuat siswa aktif...";
+    try {
+        const rows = await callStudentList({ p_search: null, p_kelas_kode: sourceCode, p_status: "AKTIF", p_jenis_bimbingan: null });
+        if ($("promotionSourceClass").value !== sourceCode) return;
+        state.promotionStudents = sortedRows(rows.filter((row) => isActive(row.aktif) && (row.kelas_kode === undefined || String(row.kelas_kode) === sourceCode)));
+        $("promotionStudentState").textContent = state.promotionStudents.length ? "" : "Tidak ada siswa aktif di kelas ini.";
+        renderPromotionStudents();
+    } catch (error) {
+        $("promotionStudentState").textContent = `Gagal memuat siswa: ${rpcFailureMessage(error)}`;
+        $("promotionPreview").textContent = "Daftar siswa belum tersedia.";
+    }
+}
+
+function openPromotionDialog() {
+    if (Number(state.staff?.level) !== 4 || state.promotionLoading) return;
+    $("bulkPromotionForm").reset();
+    $("promotionStudentRows").innerHTML = "";
+    $("promotionStudentTableWrap").hidden = true;
+    $("promotionStudentState").hidden = false;
+    $("promotionStudentState").textContent = "Pilih kelas asal untuk memuat siswa.";
+    $("promotionEffectiveDate").value = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+    state.promotionStudents = [];
+    state.promotionSelected.clear();
+    setPromotionMessage();
+    renderPromotionPreview();
+    $("bulkPromotionDialog").showModal();
+}
+
+function promotionResultCount(data, fallback) {
+    let result = data;
+    if (typeof result === "string") {
+        try { result = JSON.parse(result); } catch (_) { return fallback; }
+    }
+    if (typeof result === "number" && Number.isFinite(result)) return result;
+    const value = Array.isArray(result) ? result[0] : result;
+    for (const key of ["jumlah_berhasil", "jumlah_siswa", "processed_count", "success_count", "processed", "berhasil", "count"]) {
+        const count = Number(value?.[key]);
+        if (Number.isFinite(count)) return count;
+    }
+    return fallback;
+}
+
+async function saveBulkPromotion(event) {
+    event.preventDefault();
+    if (Number(state.staff?.level) !== 4 || state.promotionLoading) return;
+    const source = $("promotionSourceClass").value;
+    const target = $("promotionTargetClass").value;
+    const effectiveDate = $("promotionEffectiveDate").value;
+    const selected = promotionSelectedRows();
+    if (!state.classes.some((row) => String(row.kode) === source)) { setPromotionMessage("Pilih kelas asal yang aktif.", "error"); return; }
+    if (!state.classes.some((row) => String(row.kode) === target)) { setPromotionMessage("Pilih kelas tujuan yang aktif.", "error"); return; }
+    if (source === target) { setPromotionMessage("Kelas tujuan harus berbeda dari kelas asal.", "error"); return; }
+    if (!selected.length) { setPromotionMessage("Pilih minimal satu siswa aktif.", "error"); return; }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) { setPromotionMessage("Tanggal efektif wajib diisi.", "error"); return; }
+    const sourceName = state.classes.find((row) => String(row.kode) === source)?.nama || source;
+    const targetName = state.classes.find((row) => String(row.kode) === target)?.nama || target;
+    const preview = selected.map((row) => `• ${row.kode} — ${row.nama} (${guidanceLabel(row.pilihan_bimbingan)})`).join("\n");
+    if (!window.confirm(`Proses kenaikan kelas massal?\n\nKelas asal: ${sourceName}\nKelas tujuan: ${targetName}\nJumlah siswa: ${selected.length}\nTanggal efektif: ${formatDate(effectiveDate)}\n\n${preview}`)) return;
+    state.promotionLoading = true;
+    let rpcSucceeded = false;
+    let processed = selected.length;
+    const button = $("promotionSubmitButton");
+    button.disabled = true;
+    button.textContent = "Memproses...";
+    setPromotionMessage("Memproses kenaikan kelas dalam satu transaksi...", "loading");
+    try {
+        const { data, error } = await supabaseClient.rpc("owner_buku_induk_kenaikan_kelas_massal", {
+            p_kelas_asal: source,
+            p_kelas_tujuan: target,
+            p_siswa_kode: selected.map((row) => String(row.kode)),
+            p_tanggal_efektif: effectiveDate,
+            p_catatan: $("promotionNote").value.trim() || null
+        });
+        if (error) throw error;
+        rpcSucceeded = true;
+        processed = promotionResultCount(data, selected.length);
+        $("bulkPromotionDialog").close();
+        await loadSummary();
+        await requestStudents(currentFilters());
+        if ($("studentDialog").open && state.currentStudent) await openStudent(state.currentStudent);
+        setPromotionSuccessMessage(processed);
+    } catch (error) {
+        if (rpcSucceeded) {
+            setPromotionSuccessMessage(processed, ` Data berhasil disimpan, tetapi pemuatan ulang data gagal: ${error?.message || "silakan muat ulang halaman."}`);
+        } else {
+            setPromotionMessage(`Kenaikan kelas massal gagal: ${error?.message || rpcFailureMessage(error)}`, "error");
+        }
+    } finally {
+        state.promotionLoading = false;
+        button.disabled = false;
+        button.textContent = "Proses Kenaikan Kelas";
+    }
+}
+
+function setPromotionSuccessMessage(count, refreshNote = "") {
+    setMessage(`${count} siswa berhasil diproses. Keanggotaan kelompok belajar aktif lama otomatis dinonaktifkan; siswa tidak otomatis masuk kelompok baru.${refreshNote}`, "success");
+    const groupLink = document.createElement("a");
+    groupLink.href = "kelompok-belajar.html";
+    groupLink.textContent = "Buka menu Kelompok Belajar";
+    groupLink.className = "academic-group-link";
+    $("pageMessage").append(" ", groupLink);
 }
 
 function identityField(label, value) {
@@ -284,7 +438,7 @@ async function openStudent(code) {
     $("detailContent").hidden = true;
     $("detailState").hidden = false;
     $("detailState").textContent = "Memuat detail siswa dan riwayat akademik...";
-    $("studentDialog").showModal();
+    if (!$("studentDialog").open) $("studentDialog").showModal();
     try {
         const [detailResult, historyResult] = await Promise.all([
             supabaseClient.rpc("buku_induk_siswa_detail", { p_siswa_kode: code }),
@@ -404,6 +558,7 @@ async function init() {
         return;
     }
     state.staff = staff;
+    $("bulkPromotionOpenButton").hidden = Number(staff.level) !== 4;
     $("profileDetail").textContent = `${staff.nama || staff.kode} · Level ${staff.level}`;
     try {
         await loadMasters();
@@ -423,6 +578,28 @@ async function init() {
         if (button) void openStudent(button.dataset.studentDetail);
     }));
     $("academicForm").addEventListener("submit", saveAcademicChange);
+    $("bulkPromotionOpenButton").addEventListener("click", openPromotionDialog);
+    $("bulkPromotionForm").addEventListener("submit", saveBulkPromotion);
+    $("promotionSourceClass").addEventListener("change", () => { setPromotionMessage(); void loadPromotionStudents(); });
+    $("promotionTargetClass").addEventListener("change", renderPromotionPreview);
+    $("promotionEffectiveDate").addEventListener("input", renderPromotionPreview);
+    $("promotionStudentRows").addEventListener("change", (event) => {
+        const checkbox = event.target.closest("[data-promotion-student]");
+        if (!checkbox) return;
+        const code = checkbox.dataset.promotionStudent;
+        if (checkbox.checked && state.promotionStudents.some((row) => String(row.kode) === code && isActive(row.aktif))) state.promotionSelected.add(code);
+        else state.promotionSelected.delete(code);
+        renderPromotionPreview();
+    });
+    $("promotionSelectAll").addEventListener("click", () => {
+        state.promotionStudents.filter((row) => isActive(row.aktif)).forEach((row) => state.promotionSelected.add(String(row.kode)));
+        renderPromotionStudents();
+    });
+    $("promotionClearSelection").addEventListener("click", () => { state.promotionSelected.clear(); renderPromotionStudents(); });
+    $("promotionCancelButton").addEventListener("click", () => { if (!state.promotionLoading) $("bulkPromotionDialog").close(); });
+    $("bulkPromotionDialog").querySelector("[data-close-promotion]").addEventListener("click", () => { if (!state.promotionLoading) $("bulkPromotionDialog").close(); });
+    $("bulkPromotionDialog").addEventListener("click", (event) => { if (event.target === $("bulkPromotionDialog") && !state.promotionLoading) $("bulkPromotionDialog").close(); });
+    $("bulkPromotionDialog").addEventListener("cancel", (event) => { if (state.promotionLoading) event.preventDefault(); });
     $("editIdentityButton").addEventListener("click", openIdentityEditor);
     $("cancelIdentityButton").addEventListener("click", cancelIdentityEdit);
     $("identityEditForm").addEventListener("submit", saveIdentity);

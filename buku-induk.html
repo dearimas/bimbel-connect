@@ -26,7 +26,7 @@
             <section class="book-summary" aria-label="Ringkasan siswa">
                 <article class="summary-card active-summary"><span>Siswa aktif</span><strong id="activeCount">—</strong></article>
                 <article class="summary-card inactive-summary"><span>Siswa nonaktif</span><strong id="inactiveCount">—</strong></article>
-                <button id="printBookButton" class="primary-button print-button" type="button">Cetak Buku Induk</button>
+                <div class="book-summary-actions"><button id="bulkPromotionOpenButton" class="secondary-button bulk-promotion-open" type="button" hidden>Kenaikan Kelas Massal</button><button id="printBookButton" class="primary-button print-button" type="button">Cetak Buku Induk</button></div>
             </section>
             <section class="book-panel">
                 <div class="book-panel-heading"><div><h2>Daftar Siswa</h2><p id="resultCount">Memuat daftar siswa...</p></div></div>
@@ -65,6 +65,25 @@
                 <section class="detail-section"><h3>Riwayat Administrasi</h3><p class="admin-history-note">Informasi administrasi yang tersedia ditampilkan pada bagian identitas dan pendaftaran siswa. Data pembayaran tidak dimuat sebagai riwayat Buku Induk.</p></section>
             </div>
         </div>
+    </dialog>
+    <dialog id="bulkPromotionDialog" class="book-dialog bulk-promotion-dialog" aria-labelledby="bulkPromotionTitle">
+        <form id="bulkPromotionForm" class="book-dialog-inner" novalidate>
+            <header class="book-dialog-heading"><div><p class="internal-eyebrow">Buku induk · Owner</p><h2 id="bulkPromotionTitle">Kenaikan Kelas Massal</h2></div><button class="dialog-close" type="button" data-close-promotion aria-label="Tutup">×</button></header>
+            <p class="bulk-promotion-intro">Pilih siswa aktif dari kelas asal, tentukan kelas tujuan dan tanggal efektif, lalu tinjau daftar sebelum diproses.</p>
+            <label class="book-field">Kelas asal<select id="promotionSourceClass" required><option value="">Pilih kelas asal</option></select></label>
+            <div class="bulk-student-heading"><strong>Siswa aktif di kelas asal</strong><span id="promotionSelectionCount">0 siswa dipilih</span></div>
+            <div class="bulk-selection-actions"><button id="promotionSelectAll" class="secondary-button" type="button">Pilih Semua</button><button id="promotionClearSelection" class="secondary-button" type="button">Batalkan Pilihan</button></div>
+            <div id="promotionStudentState" class="book-state">Pilih kelas asal untuk memuat siswa.</div>
+            <div id="promotionStudentTableWrap" class="book-table-wrap bulk-student-table-wrap" hidden><table class="book-table"><thead><tr><th>Pilih</th><th>Kode</th><th>Nama</th><th>Kelas</th><th>Jenis bimbingan</th></tr></thead><tbody id="promotionStudentRows"></tbody></table></div>
+            <div class="form-grid bulk-promotion-fields">
+                <label class="book-field">Kelas tujuan<select id="promotionTargetClass" required><option value="">Pilih kelas tujuan</option></select></label>
+                <label class="book-field">Tanggal efektif<input id="promotionEffectiveDate" type="date" required></label>
+                <label class="book-field wide-field">Catatan perubahan<textarea id="promotionNote" rows="3"></textarea></label>
+            </div>
+            <section class="bulk-promotion-preview" aria-live="polite"><h3>Pratinjau</h3><div id="promotionPreview" class="book-state">Pilih kelas asal dan siswa untuk melihat pratinjau.</div></section>
+            <div id="promotionMessage" class="identity-edit-message" role="status" aria-live="polite"></div>
+            <div class="bulk-promotion-actions"><button id="promotionSubmitButton" class="primary-button" type="submit">Proses Kenaikan Kelas</button><button id="promotionCancelButton" class="secondary-button" type="button">Batal</button></div>
+        </form>
     </dialog>
     <section id="printArea" class="print-area" aria-hidden="true">
         <header><strong>Bimbingan Belajar Connect</strong><h1>Buku Induk Siswa</h1><p>Tanggal cetak: <span id="printDate"></span></p></header>
