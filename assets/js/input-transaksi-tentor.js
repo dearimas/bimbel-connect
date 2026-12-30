@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { tentors: [], saving: false };
+const state = { tentors: [], saving: false, kasbon: { requestId: 0, loadedKey: "", loading: false, error: "", estimate: 0, previous: 0, remaining: 0 } };
 const rupiahFormatter = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0
 });
@@ -12,8 +12,10 @@ const TRANSACTION_TYPES = [
     { value: 2, label: "Transport", prefix: "TRP" },
     { value: 4, label: "Bonus", prefix: "BNS" },
     { value: 6, label: "Reimbursement", prefix: "RMB" },
-    { value: 7, label: "Honorarium", prefix: "HNR" }
+    { value: 7, label: "Honorarium", prefix: "HNR" },
+    { value: 8, label: "Kas Bon", prefix: "KSB" }
 ];
+const MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
 function jakartaDateParts() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
@@ -79,6 +81,144 @@ function parseAmountInput(value) {
     return Number.isSafeInteger(amount) ? amount : NaN;
 }
 
+function money(value) {
+    return `Rp ${rupiahFormatter.format(Number(value) || 0)}`;
+}
+
+function selectedKasbonPeriod() {
+    const month = Number($("kasbonMonth").value);
+    const year = Number($("kasbonYear").value);
+    if (!month || !year) return null;
+    const lastDay = new Date(year, month, 0).getDate();
+    return {
+        start: `${year}-${String(month).padStart(2, "0")}-01`,
+        end: `${year}-${String(month).padStart(2, "0")}-${String(lastDay).padStart(2, "0")}`
+    };
+}
+
+function selectionKey() {
+    const period = selectedKasbonPeriod();
+    return `${$("teacherSelect").value}|${period?.start || ""}`;
+}
+
+function getRpcRows(data, rpcName) {
+    let value = data;
+    if (typeof value === "string") {
+        try { value = JSON.parse(value); } catch (_) { throw new Error(`Format respons ${rpcName} tidak valid.`); }
+    }
+    if (Array.isArray(value)) return value;
+    if (value && typeof value === "object") {
+        for (const key of ["items", "rows", "data", "kasbon"]) {
+            if (Array.isArray(value[key])) return value[key];
+        }
+    }
+    if (value == null) throw new Error(`RPC ${rpcName} tidak mengembalikan daftar data.`);
+    throw new Error(`Format respons ${rpcName} tidak dikenali.`);
+}
+
+function setKasbonView({ loading = false, error = "" } = {}) {
+    const amount = $("transactionAmount");
+    const active = Number($("transactionType").value) === 8;
+    $("kasbonSection").hidden = !active;
+    state.kasbon.loading = loading;
+    state.kasbon.error = error;
+    if (!active) {
+        refreshSaveButton();
+        return;
+    }
+    if (loading) {
+        $("kasbonEstimate").textContent = "Memuat…";
+        $("kasbonPrevious").textContent = "Memuat…";
+        $("kasbonRemaining").textContent = "Memuat…";
+        $("kasbonLimitInfo").textContent = "Mengambil estimasi fee dan riwayat kas bon…";
+    } else if (error) {
+        $("kasbonEstimate").textContent = "Tidak tersedia";
+        $("kasbonPrevious").textContent = "Tidak tersedia";
+        $("kasbonRemaining").textContent = "Tidak tersedia";
+        $("kasbonLimitInfo").textContent = error;
+    } else if (state.kasbon.loadedKey === selectionKey()) {
+        $("kasbonEstimate").textContent = money(state.kasbon.estimate);
+        $("kasbonPrevious").textContent = money(state.kasbon.previous);
+        $("kasbonRemaining").textContent = money(state.kasbon.remaining);
+        $("kasbonLimitInfo").textContent = state.kasbon.remaining > 0
+            ? `Nominal maksimal yang boleh diajukan: ${money(state.kasbon.remaining)}.`
+            : "Batas kas bon periode ini sudah habis. Pengajuan tidak dapat dilakukan.";
+    }
+    amount.max = state.kasbon.loadedKey === selectionKey() && state.kasbon.remaining > 0 ? String(state.kasbon.remaining) : "";
+    refreshSaveButton();
+}
+
+function refreshSaveButton() {
+    const kasbonSelected = Number($("transactionType").value) === 8;
+    const limitReady = !kasbonSelected || (state.kasbon.loadedKey === selectionKey() && !state.kasbon.loading && !state.kasbon.error && state.kasbon.remaining > 0);
+    $("saveButton").disabled = state.saving || state.tentors.length === 0 || !limitReady;
+}
+
+async function loadKasbonLimit() {
+    const requestId = ++state.kasbon.requestId;
+    const period = selectedKasbonPeriod();
+    const teacherCode = $("teacherSelect").value;
+    const key = selectionKey();
+    state.kasbon.loadedKey = "";
+    state.kasbon.estimate = 0;
+    state.kasbon.previous = 0;
+    state.kasbon.remaining = 0;
+    if (!teacherCode || !period) {
+        setKasbonView({ loading: false, error: "Pilih tentor dan periode honor untuk memuat batas kas bon." });
+        return;
+    }
+    setKasbonView({ loading: true });
+    try {
+        const [estimateResponse, kasbonResponse] = await Promise.all([
+            supabaseClient.rpc("estimasi_fee_tentor_semua", { p_tanggal_awal: period.start, p_tanggal_akhir: period.end }),
+            supabaseClient.rpc("tentor_kasbon_list", { p_periode: period.start, p_tentor_kode: teacherCode })
+        ]);
+        if (requestId !== state.kasbon.requestId || key !== selectionKey()) return;
+        if (estimateResponse.error) throw estimateResponse.error;
+        if (kasbonResponse.error) throw kasbonResponse.error;
+
+        // The estimate RPC returns every active teacher; select only the current teacher after receiving all rows.
+        const estimateRows = getRpcRows(estimateResponse.data, "estimasi_fee_tentor_semua");
+        const estimateRow = estimateRows.find((row) => String(row.tentor_kode ?? "") === String(teacherCode));
+        if (!estimateRow || !Number.isFinite(Number(estimateRow.total_estimasi_fee))) {
+            throw new Error("Estimasi fee tentor terpilih tidak ditemukan.");
+        }
+        const kasbonRows = getRpcRows(kasbonResponse.data, "tentor_kasbon_list");
+        const previous = kasbonRows.reduce((sum, row) => {
+            const rawAmount = row.nominal ?? row.jumlah ?? row.nominal_kasbon;
+            if (rawAmount == null || !Number.isFinite(Number(rawAmount))) {
+                throw new Error("Respons daftar kas bon tidak memuat nominal yang valid.");
+            }
+            return sum + Math.abs(Number(rawAmount));
+        }, 0);
+        const estimate = Number(estimateRow.total_estimasi_fee);
+        state.kasbon.estimate = estimate;
+        state.kasbon.previous = previous;
+        state.kasbon.remaining = estimate - previous;
+        state.kasbon.loadedKey = key;
+        setKasbonView();
+    } catch (error) {
+        if (requestId !== state.kasbon.requestId || key !== selectionKey()) return;
+        console.error("Input Transaksi Tentor: batas kas bon gagal dimuat.", error?.code || "unknown");
+        state.kasbon.loadedKey = "";
+        setKasbonView({ error: error?.message || "Batas kas bon gagal dimuat. Coba ubah pilihan atau muat ulang halaman." });
+    }
+}
+
+function initializeKasbonPeriod() {
+    const today = jakartaDateParts();
+    const selectedMonth = Number(today.month);
+    $("kasbonMonth").replaceChildren(...MONTH_NAMES.map((name, index) => {
+        const option = document.createElement("option"); option.value = String(index + 1); option.textContent = name; return option;
+    }));
+    const currentYear = Number(today.year);
+    $("kasbonYear").replaceChildren(...Array.from({ length: 7 }, (_, index) => currentYear - 3 + index).map((year) => {
+        const option = document.createElement("option"); option.value = String(year); option.textContent = String(year); return option;
+    }));
+    $("kasbonMonth").value = String(selectedMonth);
+    $("kasbonYear").value = String(currentYear);
+}
+
 function getCreatedCode(data) {
     if (typeof data === "string" && data.trim()) return data.trim();
     const result = Array.isArray(data) ? data[0] : data;
@@ -89,6 +229,8 @@ function getCreatedCode(data) {
         "transaksi_kode",
         "tentor_bonus_kode",
         "kode_tentor_bonus",
+        "kode_kasbon",
+        "kasbon_kode",
         "kode_bonus",
         "bonus_kode",
         "refno"
@@ -156,7 +298,17 @@ function validateForm() {
     if (!Number.isSafeInteger(amount) || amount <= 0) {
         return { error: "Nominal harus lebih besar dari Rp 0." };
     }
-    return { type, teacherCode, date, amount };
+    if (type.value === 8) {
+        const period = selectedKasbonPeriod();
+        if (!period) return { error: "Pilih periode honor kas bon." };
+        if (state.kasbon.loadedKey !== selectionKey() || state.kasbon.loading || state.kasbon.error) {
+            return { error: "Batas kas bon belum siap. Tunggu data selesai dimuat atau coba muat ulang." };
+        }
+        if (state.kasbon.remaining <= 0) return { error: "Batas kas bon periode ini sudah habis." };
+        if (amount > state.kasbon.remaining) return { error: `Nominal kas bon tidak boleh melebihi ${money(state.kasbon.remaining)}.` };
+        return { type, teacherCode, date, amount, period: period.start };
+    }
+    return { type, teacherCode, date, amount, period: null };
 }
 
 function setSaving(isSaving) {
@@ -164,7 +316,7 @@ function setSaving(isSaving) {
     $("transactionForm").querySelectorAll("input, select, textarea").forEach((field) => {
         field.disabled = isSaving || (field.id === "teacherSelect" && state.tentors.length === 0);
     });
-    $("saveButton").disabled = isSaving || state.tentors.length === 0;
+    refreshSaveButton();
     $("saveButton").textContent = isSaving ? "Menyimpan..." : "Simpan Transaksi";
     $("savingState").hidden = !isSaving;
 }
@@ -183,23 +335,28 @@ async function submitTransaction(event) {
 
     setSaving(true);
     try {
-        const { data, error } = await supabaseClient.rpc("tentor_bonus_create", {
-            p_tentor_kode: formData.teacherCode,
-            p_tanggal: formData.date,
-            p_jenis: formData.type.value,
-            p_nominal: formData.amount,
-            p_catatan: $("transactionNote").value.trim() || null
-        });
+        const isKasbon = formData.type.value === 8;
+        const rpcName = isKasbon ? "tentor_kasbon_create" : "tentor_bonus_create";
+        const params = isKasbon
+            ? { p_tentor_kode: formData.teacherCode, p_periode: formData.period, p_tanggal: formData.date, p_nominal: formData.amount, p_catatan: $("transactionNote").value.trim() || null }
+            : { p_tentor_kode: formData.teacherCode, p_tanggal: formData.date, p_jenis: formData.type.value, p_nominal: formData.amount, p_catatan: $("transactionNote").value.trim() || null };
+        const { data, error } = await supabaseClient.rpc(rpcName, params);
         if (error) throw error;
 
         const createdCode = getCreatedCode(data);
         $("transactionForm").reset();
+        $("transactionType").value = "";
+        initializeKasbonPeriod();
         $("transactionDate").value = "";
         $("transactionAmount").value = "";
+        state.kasbon.loadedKey = "";
+        state.kasbon.requestId += 1;
+        $("transactionAmount").removeAttribute("max");
+        $("kasbonSection").hidden = true;
         setDateBounds();
         setMessage(
             createdCode
-                ? `Transaksi berhasil disimpan. Kode transaksi: ${createdCode}`
+                ? `${isKasbon ? "Kas bon" : "Transaksi"} berhasil disimpan. Kode ${isKasbon ? "kas bon" : "transaksi"}: ${createdCode}`
                 : "Transaksi berhasil disimpan.",
             "success"
         );
@@ -237,9 +394,17 @@ async function initialize() {
             `<option value="${type.value}">${escapeHtml(type.label)} (${type.prefix})</option>`
         ).join("");
     setDateBounds();
+    initializeKasbonPeriod();
     $("transactionFormSection").hidden = false;
     $("loadingState").hidden = true;
     $("transactionForm").addEventListener("submit", submitTransaction);
+    $("transactionType").addEventListener("change", () => {
+        if (Number($("transactionType").value) === 8) void loadKasbonLimit();
+        else { state.kasbon.requestId += 1; state.kasbon.loadedKey = ""; $("transactionAmount").removeAttribute("max"); setKasbonView(); }
+    });
+    $("teacherSelect").addEventListener("change", () => { if (Number($("transactionType").value) === 8) void loadKasbonLimit(); });
+    $("kasbonMonth").addEventListener("change", () => { if (Number($("transactionType").value) === 8) void loadKasbonLimit(); });
+    $("kasbonYear").addEventListener("change", () => { if (Number($("transactionType").value) === 8) void loadKasbonLimit(); });
     $("transactionAmount").addEventListener("input", (event) => {
         event.target.value = formatAmountInput(event.target.value);
     });

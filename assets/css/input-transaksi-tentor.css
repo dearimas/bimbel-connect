@@ -4,6 +4,16 @@
 .transaction-form { max-width: 760px; gap: 18px; }
 .transaction-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 16px; }
 .transaction-fields .form-field { margin: 0; }
+.kasbon-panel { grid-column: 1 / -1; padding: 16px; border: 1px solid #dce5ff; border-radius: 14px; background: linear-gradient(145deg, #f5f8ff, #fff); }
+.kasbon-panel[hidden] { display: none; }
+.kasbon-panel h3 { margin: 0 0 14px; color: var(--bc-ink, #26324a); font-size: 16px; }
+.kasbon-period-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.kasbon-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.kasbon-summary > div { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px; border: 1px solid #e4e9f5; border-radius: 11px; background: #fff; }
+.kasbon-summary span { color: var(--bc-muted, #667085); font-size: 12px; font-weight: 600; }
+.kasbon-summary strong { color: var(--bc-ink, #26324a); font-size: 16px; overflow-wrap: anywhere; }
+.kasbon-limit-info { margin: 12px 0 0; color: var(--bc-muted, #667085); font-size: 13px; line-height: 1.5; }
+.kasbon-limit-info:empty { display: none; }
 .transaction-note { grid-column: 1 / -1; }
 .transaction-note textarea { min-height: 110px; }
 .rupiah-input { display: flex; align-items: center; min-height: 46px; border: 1px solid #dce3f0; border-radius: 11px; background: #fff; overflow: hidden; }
@@ -21,6 +31,8 @@
   .transaction-form { padding: 17px; }
   .transaction-fields { grid-template-columns: 1fr; gap: 15px; }
   .transaction-note { grid-column: auto; }
+  .kasbon-panel { grid-column: auto; padding: 13px; }
+  .kasbon-period-fields, .kasbon-summary { grid-template-columns: 1fr; }
   .transaction-actions { align-items: stretch; flex-direction: column; }
   .transaction-actions .primary-button { width: 100%; }
 }

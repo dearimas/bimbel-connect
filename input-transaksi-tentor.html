@@ -63,6 +63,24 @@
                 </select>
               </label>
 
+              <section id="kasbonSection" class="kasbon-panel" hidden aria-labelledby="kasbonHeading">
+                <h3 id="kasbonHeading">Batas kas bon periode honor</h3>
+                <div class="kasbon-period-fields">
+                  <label class="form-field">Bulan honor
+                    <select id="kasbonMonth" aria-label="Bulan periode honor"></select>
+                  </label>
+                  <label class="form-field">Tahun honor
+                    <select id="kasbonYear" aria-label="Tahun periode honor"></select>
+                  </label>
+                </div>
+                <div class="kasbon-summary">
+                  <div><span>Estimasi fee tentor</span><strong id="kasbonEstimate">Memuat…</strong></div>
+                  <div><span>Total kas bon sebelumnya</span><strong id="kasbonPrevious">Memuat…</strong></div>
+                  <div><span>Sisa batas kas bon</span><strong id="kasbonRemaining">Memuat…</strong></div>
+                </div>
+                <p id="kasbonLimitInfo" class="kasbon-limit-info" role="status" aria-live="polite">Pilih tentor untuk memuat batas kas bon.</p>
+              </section>
+
               <label class="form-field">
                 Tanggal transaksi
                 <input id="transactionDate" type="date" required />
