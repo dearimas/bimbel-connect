@@ -6,3 +6,5 @@
 .student-cards[hidden]{display:none!important}
 
 .identity-edit-controls{display:flex;justify-content:flex-end;margin-top:14px}.owner-edit[hidden],.identity-edit-controls[hidden]{display:none!important}.owner-edit{display:grid;gap:12px;margin-top:16px;padding:15px;border:1px solid #e5e9f2;border-radius:12px;background:#fbfcff}.identity-edit-actions{display:flex;flex-wrap:wrap;gap:9px}.identity-edit-actions button{min-height:40px;padding:0 15px;border-radius:10px}.identity-edit-message:empty{display:none}.identity-edit-message{padding:10px 12px;border-radius:9px;font-size:13px;line-height:1.45}.identity-edit-message.loading{background:#f2f5ff;color:#4c5c86}.identity-edit-message.error{background:#fff0f0;color:#a63838}.identity-edit-message.success{background:#effbf4;color:#24583a}
+
+.history-change{color:#3f3472!important;font-weight:750}.history-baseline{border-style:dashed}.academic-group-link{display:inline-block;margin-left:6px;color:#4f45a5;font-weight:750;text-decoration:underline;text-underline-offset:2px}.academic-group-link:focus-visible{outline:3px solid #8066cf55;outline-offset:3px;border-radius:3px}

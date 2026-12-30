@@ -263,10 +263,18 @@ async function saveIdentity(event) {
 }
 
 function renderHistory(rows) {
-    const sorted = [...rows].sort((a, b) => String(b.tanggal_mulai || "").localeCompare(String(a.tanggal_mulai || "")) || Number(b.id || 0) - Number(a.id || 0));
+    const sorted = [...rows].sort((a, b) => String(a.tanggal_mulai || "").localeCompare(String(b.tanggal_mulai || "")) || Number(a.id || 0) - Number(b.id || 0));
     $("academicHistory").innerHTML = sorted.length ? sorted.map((row, index) => {
         const initial = row.jenis_perubahan === "SNAPSHOT_AWAL";
-        return `<article class="history-item ${index === 0 ? "latest" : ""}"><h4>${index === 0 ? "Riwayat terbaru · " : ""}${esc(valueOrDash(row.jenis_perubahan))}</h4><p><strong>Kelas:</strong> ${esc(valueOrDash(row.kelas_nama))} · <strong>Jenis bimbingan:</strong> ${esc(guidanceLabel(row.pilihan_bimbingan))}</p><p><strong>Mulai:</strong> ${esc(formatDate(row.tanggal_mulai))} · <strong>Selesai:</strong> ${esc(formatDate(row.tanggal_selesai))}</p><p><strong>Catatan:</strong> ${esc(valueOrDash(row.catatan))}</p>${initial ? '<p class="history-initial-note">SNAPSHOT_AWAL adalah baseline sejak pencatatan sistem, bukan bukti tanggal historis siswa mulai berada di kelas ini.</p>' : ""}</article>`;
+        const previous = index > 0 ? sorted[index - 1] : null;
+        const changes = [];
+        if (previous && String(previous.kelas_kode ?? previous.kelas_nama ?? "") !== String(row.kelas_kode ?? row.kelas_nama ?? "")) {
+            changes.push(`Kelas ${valueOrDash(previous.kelas_nama)} → ${valueOrDash(row.kelas_nama)}`);
+        }
+        if (previous && String(previous.pilihan_bimbingan ?? "") !== String(row.pilihan_bimbingan ?? "")) {
+            changes.push(`Jenis bimbingan ${guidanceLabel(previous.pilihan_bimbingan)} → ${guidanceLabel(row.pilihan_bimbingan)}`);
+        }
+        return `<article class="history-item ${index === sorted.length - 1 ? "latest" : ""} ${initial ? "history-baseline" : ""}"><h4>${esc(valueOrDash(row.jenis_perubahan))}</h4><p><strong>Kelas:</strong> ${esc(valueOrDash(row.kelas_nama))}</p><p><strong>Jenis bimbingan:</strong> ${esc(guidanceLabel(row.pilihan_bimbingan))}</p><p><strong>Tanggal mulai:</strong> ${esc(formatDate(row.tanggal_mulai))}</p><p><strong>Tanggal selesai:</strong> ${esc(formatDate(row.tanggal_selesai))}</p>${changes.length ? `<p class="history-change"><strong>Perubahan:</strong> ${changes.map(esc).join("; ")}</p>` : ""}<p><strong>Catatan:</strong> ${esc(valueOrDash(row.catatan))}</p>${initial ? '<p class="history-initial-note">SNAPSHOT_AWAL adalah baseline pencatatan sistem, bukan tanggal historis sebenarnya siswa mulai berada di kelas ini.</p>' : ""}</article>`;
     }).join("") : '<div class="book-state">Belum ada riwayat akademik.</div>';
 }
 
@@ -335,8 +343,13 @@ async function saveAcademicChange(event) {
         });
         if (error) throw error;
         await openStudent(current);
-        setMessage("Perubahan akademik siswa berhasil disimpan.", "success");
         await requestStudents(currentFilters());
+        setMessage("Perubahan akademik berhasil disimpan. Keanggotaan kelompok belajar aktif sebelumnya otomatis dinonaktifkan. Siswa tidak otomatis dimasukkan ke kelompok baru; lakukan penempatan ulang melalui menu Kelompok Belajar.", "success");
+        const groupLink = document.createElement("a");
+        groupLink.href = "kelompok-belajar.html";
+        groupLink.textContent = "Buka menu Kelompok Belajar";
+        groupLink.className = "academic-group-link";
+        $("pageMessage").append(" ", groupLink);
     } catch (error) {
         setMessage(rpcFailureMessage(error), "error");
     } finally {
