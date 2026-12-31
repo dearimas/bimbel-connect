@@ -282,13 +282,12 @@ async function loadValidation(event, { force = false } = {}) {
         if (!estimateTeacher) throw new Error("Data estimasi tentor terpilih tidak ditemukan.");
         const paymentRows = getRows(paymentResponse.data, "pembayaran_tentor_rekap");
         const payment = paymentRows.find((row) => String(row.tentor_kode ?? "") === String(selection.tentorKode));
-        const { data: kasbonRows, error: kasbonError } = await db.from("tentor_kasbon")
-            .select("kode,tentor_kode,periode,tanggal,nominal,catatan")
-            .eq("tentor_kode", selection.tentorKode)
-            .eq("periode", selection.start)
-            .order("tanggal", { ascending: true })
-            .order("kode", { ascending: true });
+        const { data: kasbonData, error: kasbonError } = await db.rpc("tentor_kasbon_list", {
+            p_periode: selection.start,
+            p_tentor_kode: selection.tentorKode
+        });
         if (kasbonError) throw new Error(`Rincian kode kasbon tidak dapat dimuat: ${kasbonError.message}`);
+        const kasbonRows = getRows(kasbonData, "tentor_kasbon_list");
 
         state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], kasbonRows || []);
         state.baseline = cloneRows(state.rows);
