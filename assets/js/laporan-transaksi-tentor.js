@@ -10,6 +10,7 @@ const state = { staff: null, rows: [], tentors: [], target: null };
 const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const isKasbon = (row) => row._source === "kasbon";
 const isCancelled = (row) => row.batal === true || row.batal === 1 || String(row.batal).toLowerCase() === "true";
+const displayAmount = (row) => Math.abs(Number(row.nominal) || 0);
 
 function todayJakarta() {
     const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
@@ -43,8 +44,8 @@ function typeLabel(value) {
 }
 
 function actions(row) {
-    if (isCancelled(row)) return '<span class="report-status">Dibatalkan</span>';
     if (isKasbon(row)) return row._paid ? '<span class="report-status">Sudah masuk pembayaran</span>' : "—";
+    if (isCancelled(row)) return '<span class="report-status">Dibatalkan</span>';
     if (row._paid) return '<span class="report-status">Sudah masuk pembayaran</span>';
     let buttons = canEdit(row) ? `<button type="button" data-edit="${esc(row.kode)}">Edit</button>` : "";
     if (Number(state.staff.level) === 4) buttons += `<button type="button" class="danger-button" data-cancel="${esc(row.kode)}">Batalkan</button>`;
@@ -59,9 +60,9 @@ function render() {
     $("tableWrap").hidden = !hasRows;
     $("reportCards").hidden = !hasRows;
     $("resultSummary").textContent = `${rows.length} transaksi`;
-    $("totalAmount").textContent = rupiah.format(rows.filter((row) => !isCancelled(row)).reduce((sum, row) => sum + (Number(row.nominal) || 0), 0));
-    $("reportRows").innerHTML = rows.map((row) => `<tr><td>${dateText(row.tanggal)}</td><td>${esc(row.kode || "—")}</td><td>${esc(row.tentor_nama || row.tentor_kode || "—")}</td><td>${typeLabel(row.jenis)}</td><td>${rupiah.format(Number(row.nominal) || 0)}</td><td>${esc(row.catatan || "—")}</td><td>${actions(row)}</td></tr>`).join("");
-    $("reportCards").innerHTML = rows.map((row) => `<article class="report-card"><h3>${esc(row.kode || "Transaksi")}${isCancelled(row) ? ' <span class="report-status">Dibatalkan</span>' : ""}</h3><dl><dt>Tanggal</dt><dd>${dateText(row.tanggal)}</dd><dt>Tentor</dt><dd>${esc(row.tentor_nama || row.tentor_kode || "—")}</dd><dt>Jenis transaksi</dt><dd>${typeLabel(row.jenis)}</dd><dt>Nominal</dt><dd>${rupiah.format(Number(row.nominal) || 0)}</dd><dt>Catatan</dt><dd>${esc(row.catatan || "—")}</dd></dl>${actions(row)}</article>`).join("");
+    $("totalAmount").textContent = rupiah.format(rows.filter((row) => isKasbon(row) || !isCancelled(row)).reduce((sum, row) => sum + displayAmount(row), 0));
+    $("reportRows").innerHTML = rows.map((row) => `<tr><td>${dateText(row.tanggal)}</td><td>${esc(row.kode || "—")}</td><td>${esc(row.tentor_nama || row.tentor_kode || "—")}</td><td>${typeLabel(row.jenis)}</td><td>${rupiah.format(displayAmount(row))}</td><td>${esc(row.catatan || "—")}</td><td>${actions(row)}</td></tr>`).join("");
+    $("reportCards").innerHTML = rows.map((row) => `<article class="report-card"><h3>${esc(row.kode || "Transaksi")}${!isKasbon(row) && isCancelled(row) ? ' <span class="report-status">Dibatalkan</span>' : ""}</h3><dl><dt>Tanggal</dt><dd>${dateText(row.tanggal)}</dd><dt>Tentor</dt><dd>${esc(row.tentor_nama || row.tentor_kode || "—")}</dd><dt>Jenis transaksi</dt><dd>${typeLabel(row.jenis)}</dd><dt>Nominal</dt><dd>${rupiah.format(displayAmount(row))}</dd><dt>Catatan</dt><dd>${esc(row.catatan || "—")}</dd></dl>${actions(row)}</article>`).join("");
 }
 
 function parseRpcRows(value) {
@@ -75,19 +76,21 @@ function parseRpcRows(value) {
     throw new Error("Format respons pembayaran_tentor_rekap tidak dikenali.");
 }
 
-function queryKasbon(from, to, teacher, includeBatal) {
-    const columns = "kode,tentor_kode,periode,tanggal,nominal,catatan,created_at" + (includeBatal ? ",batal" : "");
-    let query = db.from("tentor_kasbon").select(columns).gte("tanggal", from).lte("tanggal", to);
+function queryKasbon(from, to, teacher) {
+    let query = db.from("tentor_kasbon").select("kode,tentor_kode,periode,tanggal,nominal,catatan,created_at").gte("tanggal", from).lte("tanggal", to);
     if (teacher) query = query.eq("tentor_kode", teacher);
     return query;
 }
 
-function isMissingBatalColumn(error) {
-    return error?.code === "42703" || error?.code === "PGRST204" || /column .*batal.*(does not exist|not found)|could not find the .*batal/i.test(String(error?.message || ""));
-}
-
 function sortRows(rows) {
     return rows.sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")) || String(b.kode || "").localeCompare(String(a.kode || ""), "id", { numeric: true, sensitivity: "base" }));
+}
+
+function paymentPeriod(row) {
+    if (!isKasbon(row)) return `${String(row.tanggal || "").slice(0, 7)}-01`;
+    const period = String(row.periode || "").trim();
+    if (/^\d{4}-\d{2}$/.test(period)) return `${period}-01`;
+    return period.slice(0, 10);
 }
 
 function reportLoadError(bonusError, kasbonError) {
@@ -121,8 +124,7 @@ async function loadRows() {
     try {
         let bonusQuery = db.from("tentor_bonus").select("*").gte("tanggal", from).lte("tanggal", to).order("tanggal", { ascending: false }).order("kode", { ascending: false });
         if (teacher) bonusQuery = bonusQuery.eq("tentor_kode", teacher);
-        [bonusResponse, kasbonResponse] = await Promise.all([bonusQuery, queryKasbon(from, to, teacher, true)]);
-        if (kasbonResponse.error && isMissingBatalColumn(kasbonResponse.error)) kasbonResponse = await queryKasbon(from, to, teacher, false);
+        [bonusResponse, kasbonResponse] = await Promise.all([bonusQuery, queryKasbon(from, to, teacher)]);
     } catch (error) {
         state.rows = [];
         render();
@@ -136,7 +138,7 @@ async function loadRows() {
     }
 
     const tentorName = (code) => state.tentors.find((tentor) => String(tentor.kode) === String(code))?.nama;
-    const bonusRows = (bonusResponse.data || []).map((row) => ({ ...row, jenis: row.jenis ?? row.jenis_transaksi ?? row.jenis_kode ?? row.p_jenis, tentor_nama: tentorName(row.tentor_kode), _paid: false }));
+    const bonusRows = (bonusResponse.data || []).map((row) => ({ ...row, jenis: row.jenis ?? row.jenis_transaksi ?? row.jenis_kode ?? row.p_jenis, tentor_nama: tentorName(row.tentor_kode), _source: "bonus", _paid: false }));
     const uniqueRows = new Map();
     bonusRows.forEach((row) => uniqueRows.set(`bonus|${String(row.kode)}`, row));
     (kasbonResponse.data || []).forEach((row) => {
@@ -145,7 +147,7 @@ async function loadRows() {
         if (!uniqueRows.has(key)) uniqueRows.set(key, mapped);
     });
     const rows = sortRows([...uniqueRows.values()]);
-    const periods = [...new Set(rows.map((row) => isKasbon(row) ? String(row.periode || "").slice(0, 10) : `${String(row.tanggal || "").slice(0, 7)}-01`).filter((period) => /^\d{4}-\d{2}-\d{2}$/.test(period)))];
+    const periods = [...new Set(rows.map(paymentPeriod).filter((period) => /^\d{4}-\d{2}-\d{2}$/.test(period)))];
 
     await Promise.all(periods.map(async (period) => {
         try {
@@ -153,7 +155,7 @@ async function loadRows() {
             if (error) return;
             const paymentRows = parseRpcRows(data);
             rows.forEach((row) => {
-                const rowPeriod = isKasbon(row) ? String(row.periode || "").slice(0, 10) : `${String(row.tanggal || "").slice(0, 7)}-01`;
+                const rowPeriod = paymentPeriod(row);
                 if (rowPeriod !== period) return;
                 const payment = paymentRows.find((item) => String(item.tentor_kode) === String(row.tentor_kode));
                 row._paid = payment?.sudah_dibayar === true || payment?.sudah_dibayar === "true";
@@ -170,7 +172,6 @@ function openEdit(row) {
     if (isKasbon(row) || !canEdit(row) || isCancelled(row)) return;
     state.target = row;
     $("editCode").textContent = row.kode;
-    $("editType").value = String(row.jenis);
     $("editDate").value = String(row.tanggal).slice(0, 10);
     $("editAmount").value = new Intl.NumberFormat("id-ID").format(Number(row.nominal) || 0);
     $("editNote").value = row.catatan || "";
@@ -189,7 +190,7 @@ async function saveEdit(event) {
     button.disabled = true;
     button.textContent = "Menyimpan…";
     try {
-        const { error } = await db.rpc("tentor_bonus_update", { p_kode: row.kode, p_tanggal: $("editDate").value, p_jenis: Number($("editType").value), p_nominal: amount, p_catatan: $("editNote").value.trim() || null });
+        const { error } = await db.rpc("tentor_bonus_update", { p_kode: row.kode, p_tanggal: $("editDate").value, p_nominal: amount, p_catatan: $("editNote").value.trim() || null });
         if (error) throw error;
         $("editDialog").close();
         await loadRows();
@@ -199,7 +200,7 @@ async function saveEdit(event) {
 }
 
 async function cancelRow(code) {
-    const row = state.rows.find((item) => String(item.kode) === String(code));
+    const row = state.rows.find((item) => !isKasbon(item) && String(item.kode) === String(code));
     if (!row || isKasbon(row) || isCancelled(row) || row._paid || Number(state.staff.level) !== 4) return;
     if (!confirm(`Batalkan transaksi ${code}?`)) return;
     try {
@@ -223,7 +224,6 @@ async function init() {
     if (tentorError) throw tentorError;
     state.tentors = tentors || [];
     $("teacherFilter").insertAdjacentHTML("beforeend", state.tentors.map((tentor) => `<option value="${esc(tentor.kode)}">${esc(tentor.nama || tentor.kode)}</option>`).join(""));
-    $("editType").innerHTML = Object.entries(TYPES).map(([value, label]) => `<option value="${value}">${label}</option>`).join("");
     const today = todayJakarta();
     $("dateFrom").value = `${today.slice(0, 7)}-01`;
     $("dateTo").value = today;
