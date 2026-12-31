@@ -97,9 +97,13 @@ function cloneRows(rows) {
 }
 
 function rowValue(row) {
-    if (row.source === "kasbon") return -Math.abs(Number(row.status === "revised" ? row.revisedAmount : row.originalAmount) || 0);
-    if (Number(row.revisedAmount) > 0) return Number(row.revisedAmount);
-    return Number(row.originalAmount) || 0;
+    if (row.status === "rejected") return 0;
+    const originalAmount = Number(row.originalAmount) || 0;
+    const revisedAmount = Number(row.revisedAmount);
+    const amount = row.status === "revised" && Number.isSafeInteger(revisedAmount) && revisedAmount > 0
+        ? revisedAmount
+        : originalAmount;
+    return row.source === "kasbon" ? -Math.abs(amount) : amount;
 }
 
 function renderSummary() {
@@ -107,17 +111,18 @@ function renderSummary() {
     const approvedRows = activeRows.filter((row) => row.status === "acc");
     const revisedRows = activeRows.filter((row) => row.status === "revised");
     const rejectedRows = activeRows.filter((row) => row.status === "rejected");
-    const approved = approvedRows.filter((row) => row.source !== "kasbon").reduce((sum, row) => sum + rowValue(row), 0);
+    const approvedRowsExcludingAdded = approvedRows.filter((row) => row.source !== "kasbon" && row.source !== "added");
+    const approved = approvedRowsExcludingAdded.reduce((sum, row) => sum + rowValue(row), 0);
     const revised = revisedRows.filter((row) => row.source !== "kasbon").reduce((sum, row) => sum + rowValue(row), 0);
     const addedRows = activeRows.filter((row) => row.source === "added");
     const kasbon = activeRows.filter((row) => row.source === "kasbon" && ["acc", "revised"].includes(row.status)).reduce((sum, row) => sum + Math.abs(rowValue(row)), 0);
-    $("summaryApproved").textContent = `${approvedRows.length} · ${money(approved)}`;
+    $("summaryApproved").textContent = `${approvedRowsExcludingAdded.length} · ${money(approved)}`;
     $("summaryRevised").textContent = `${revisedRows.length} · ${money(revised)}`;
     $("summaryRejected").textContent = `${rejectedRows.length} · ${money(rejectedRows.reduce((sum, row) => sum + Math.abs(rowValue(row)), 0))}`;
     $("summaryAdded").textContent = `${addedRows.length} · ${money(addedRows.reduce((sum, row) => sum + rowValue(row), 0))}`;
     $("summaryKasbon").textContent = money(kasbon);
-    const credited = [...approvedRows, ...revisedRows].filter((row) => row.source !== "kasbon").reduce((sum, row) => sum + rowValue(row), 0);
-    $("summaryFinal").textContent = money(state.periodPaid ? 0 : credited - kasbon);
+    const hakDraft = approved + revised + addedRows.reduce((sum, row) => sum + rowValue(row), 0);
+    $("summaryFinal").textContent = money(state.periodPaid ? 0 : hakDraft - kasbon);
 }
 
 function statusMarkup(row) {
@@ -329,6 +334,8 @@ async function loadValidation(event, { force = false } = {}) {
 function applyAcc(row) {
     if (!["pending", "rejected"].includes(row.status) && !(row.source === "added" && row.status === "added")) return;
     row.status = "acc";
+    delete row.revisedAmount;
+    delete row.reason;
     delete row.rejectionReason;
     persistDraft();
     renderTransactions();
@@ -483,7 +490,12 @@ function applyBulkApproval() {
     if (!isCurrentViewEditable()) return;
     const targets = eligibleBulkRows(["pending", "rejected"]);
     if (!targets.length) return;
-    targets.forEach((row) => { row.status = "acc"; delete row.rejectionReason; });
+    targets.forEach((row) => {
+        row.status = "acc";
+        delete row.revisedAmount;
+        delete row.reason;
+        delete row.rejectionReason;
+    });
     persistDraft();
     renderTransactions();
 }
@@ -502,7 +514,12 @@ function applyRejection(reason) {
     const targets = state.rejectionTarget
         ? [state.rejectionTarget]
         : eligibleBulkRows(["pending", "acc", "revised"]);
-    targets.forEach((row) => { row.status = "rejected"; row.rejectionReason = reason; });
+    targets.forEach((row) => {
+        row.status = "rejected";
+        delete row.revisedAmount;
+        delete row.reason;
+        row.rejectionReason = reason;
+    });
     state.rejectionTarget = null;
     persistDraft();
     renderTransactions();
