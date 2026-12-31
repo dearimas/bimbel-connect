@@ -38,6 +38,13 @@ function parseRpcData(data) {
     return data;
 }
 
+function rpcSaveSucceeded(data) {
+    const result = parseRpcData(data);
+    if (result === true || String(result || "").trim().toLowerCase() === "success") return true;
+    return Boolean(result && typeof result === "object" &&
+        (result.success === true || String(result.success).toLowerCase() === "true" || String(result.status || "").toLowerCase() === "success"));
+}
+
 function getRows(data, rpcName) {
     const result = parseRpcData(data);
     if (Array.isArray(result)) return result;
@@ -275,24 +282,15 @@ async function loadValidation(event, { force = false } = {}) {
         if (!estimateTeacher) throw new Error("Data estimasi tentor terpilih tidak ditemukan.");
         const paymentRows = getRows(paymentResponse.data, "pembayaran_tentor_rekap");
         const payment = paymentRows.find((row) => String(row.tentor_kode ?? "") === String(selection.tentorKode));
-        let kasbonRows = [];
-        if (Number(payment?.total_kasbon) > 0) {
-            const { data, error } = await db.from("saldo_tentor")
-                .select("kode,referensi,tanggal,nominal,jenis")
-                .eq("tentor_kode", selection.tentorKode)
-                .eq("jenis", 8)
-                .gte("tanggal", selection.start)
-                .lte("tanggal", selection.end)
-                .order("tanggal", { ascending: true });
-            if (error) throw new Error(`Rincian kode kasbon tidak dapat dimuat: ${error.message}`);
-            kasbonRows = data || [];
-            const detailedTotal = kasbonRows.reduce((sum, row) => sum + Math.abs(Number(row.nominal) || 0), 0);
-            if (Math.abs(detailedTotal - Number(payment.total_kasbon)) > 0.001) {
-                throw new Error("Rincian kasbon tidak cocok dengan total kasbon periode. Validasi dihentikan agar data tidak tersimpan sebagian.");
-            }
-        }
+        const { data: kasbonRows, error: kasbonError } = await db.from("tentor_kasbon")
+            .select("kode,tentor_kode,periode,tanggal,nominal,catatan")
+            .eq("tentor_kode", selection.tentorKode)
+            .eq("periode", selection.start)
+            .order("tanggal", { ascending: true })
+            .order("kode", { ascending: true });
+        if (kasbonError) throw new Error(`Rincian kode kasbon tidak dapat dimuat: ${kasbonError.message}`);
 
-        state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], kasbonRows);
+        state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], kasbonRows || []);
         state.baseline = cloneRows(state.rows);
         state.loadedKey = selection.key;
         state.loadedSelection = { month: $("month").value, year: $("year").value, tentorKode: selection.tentorKode };
@@ -310,6 +308,7 @@ async function loadValidation(event, { force = false } = {}) {
             } catch (_) { /* Abaikan draft browser yang tidak dapat dibaca. */ }
         }
         $("previewPeriod").textContent = `${selection.label} · ${estimateTeacher.tentor || estimateTeacher.nama || selection.tentorKode} (${selection.tentorKode})`;
+        $("transactionPanel").hidden = false;
         $("periodPaymentStatus").hidden = false;
         $("periodPaymentStatus").className = `period-payment-status ${state.periodPaid ? "paid" : state.paymentStatusKnown ? "unpaid" : "unknown"}`;
         $("periodPaymentStatus").textContent = state.periodPaid
@@ -415,7 +414,6 @@ function saveDraft() {
     }
 
     const selection = selectionSnapshot();
-    const savedDraft = JSON.stringify({ saved: true, rows: state.rows });
     state.saving = true;
     renderTransactions();
     $("loadButton").disabled = true;
@@ -426,19 +424,11 @@ function saveDraft() {
         p_periode: selection.start,
         p_items: items,
         p_tambahan: tambahan
-    }).then(async ({ error }) => {
+    }).then(({ data, error }) => {
         if (error) throw error;
-        const key = draftStorageKey();
-        if (key) {
-            try { localStorage.setItem(key, savedDraft); } catch (_) { /* RPC sudah berhasil; state layar tetap dipakai. */ }
-        }
-        state.saving = false;
-        $("loadButton").disabled = false;
-        [$("month"), $("year"), $("teacherSelect")].forEach((field) => { field.disabled = false; });
-        await loadValidation(null, { force: true });
-        state.baseline = cloneRows(state.rows);
-        renderTransactions();
-        setMessage("Validasi fee berhasil disimpan.", "success");
+        if (!rpcSaveSucceeded(data)) throw new Error("RPC validasi_fee_tentor_simpan belum mengonfirmasi keberhasilan. Filter dan draft tetap dipertahankan.");
+        resetAfterSuccessfulSave();
+        setMessage("Validasi fee berhasil disimpan. Filter dan draft telah direset.", "success");
     }).catch((error) => {
         state.saving = false;
         $("loadButton").disabled = false;
@@ -446,6 +436,35 @@ function saveDraft() {
         renderTransactions();
         setMessage(error?.message || "Validasi fee gagal disimpan.", "error");
     });
+}
+
+function resetAfterSuccessfulSave() {
+    const oldDraftKey = draftStorageKey();
+    if (oldDraftKey) {
+        try { localStorage.removeItem(oldDraftKey); } catch (_) { /* Reset layar tetap dilakukan jika storage tidak tersedia. */ }
+    }
+
+    const now = new Date();
+    $("month").value = String(now.getMonth() + 1);
+    $("year").value = String(now.getFullYear());
+    $("teacherSelect").value = "";
+    [$("month"), $("year"), $("teacherSelect")].forEach((field) => { field.disabled = false; });
+    $("loadButton").disabled = false;
+
+    state.rows = [];
+    state.baseline = [];
+    state.loadedKey = "";
+    state.loadedSelection = null;
+    state.periodPaid = false;
+    state.paymentStatusKnown = false;
+    state.saving = false;
+    state.revisionTarget = null;
+    state.rejectionTarget = null;
+
+    $("previewPeriod").textContent = "Pilih periode dan tentor untuk memuat rincian.";
+    $("periodPaymentStatus").hidden = true;
+    $("transactionPanel").hidden = true;
+    renderTransactions();
 }
 
 function draftStorageKey() { return state.loadedKey && state.staff?.kode ? `validasi-fee-tentor:${state.staff.kode}:${state.loadedKey}` : ""; }
