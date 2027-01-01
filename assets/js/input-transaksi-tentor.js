@@ -4,7 +4,7 @@ const SUPABASE_URL = "https://ipnoshuvofomxwssamma.supabase.co";
 const SUPABASE_KEY = "sb_publishable_Q95e9ofqnDyPhavmx8GLSA_Dr3rnuj5";
 const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const state = { tentors: [], saving: false, kasbon: { requestId: 0, loadedKey: "", loading: false, error: "", estimate: 0, previous: 0, remaining: 0 } };
+const state = { staff: null, tentors: [], saving: false, kasbon: { requestId: 0, loadedKey: "", loading: false, error: "", estimate: 0, previous: 0, remaining: 0 } };
 const rupiahFormatter = new Intl.NumberFormat("id-ID", {
     maximumFractionDigits: 0
 });
@@ -277,7 +277,9 @@ function escapeHtml(value) {
 }
 
 function validateForm() {
-    const type = TRANSACTION_TYPES.find((item) => item.value === Number($("transactionType").value));
+    const level = Number(state.staff?.level);
+    const allowedTypes = level === 3 ? [6] : level === 4 ? TRANSACTION_TYPES.map((item) => item.value) : [];
+    const type = TRANSACTION_TYPES.find((item) => item.value === Number($("transactionType").value) && allowedTypes.includes(item.value));
     const teacherCode = $("teacherSelect").value;
     const date = $("transactionDate").value;
     const amount = parseAmountInput($("transactionAmount").value);
@@ -332,6 +334,11 @@ async function submitTransaction(event) {
         setMessage(formData.error, "error");
         return;
     }
+    const level = Number(state.staff?.level);
+    if ((level === 3 && formData.type.value !== 6) || (level !== 3 && level !== 4)) {
+        setMessage("Anda tidak memiliki izin untuk membuat jenis transaksi ini.", "error");
+        return;
+    }
 
     setSaving(true);
     try {
@@ -383,14 +390,18 @@ async function initialize() {
         .eq("email", session.user.email)
         .maybeSingle();
     if (staffError) throw staffError;
-    if (!staff || Number(staff.level) !== 4) {
+    if (!staff || ![3, 4].includes(Number(staff.level))) {
         window.location.replace("dashboard.html");
         return;
     }
 
+    state.staff = staff;
     $("profileDetail").textContent = `${staff.nama || staff.kode} · Level ${staff.level}`;
+    const availableTypes = Number(staff.level) === 3
+        ? TRANSACTION_TYPES.filter((type) => type.value === 6)
+        : TRANSACTION_TYPES;
     $("transactionType").innerHTML = '<option value="">Pilih jenis transaksi</option>' +
-        TRANSACTION_TYPES.map((type) =>
+        availableTypes.map((type) =>
             `<option value="${type.value}">${escapeHtml(type.label)} (${type.prefix})</option>`
         ).join("");
     setDateBounds();

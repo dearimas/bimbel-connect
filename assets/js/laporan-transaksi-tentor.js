@@ -17,14 +17,8 @@ function todayJakarta() {
     return `${parts.year}-${parts.month}-${parts.day}`;
 }
 
-function sameJakartaDay(timestamp) {
-    if (!timestamp) return false;
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(timestamp)).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
-    return `${parts.year}-${parts.month}-${parts.day}` === todayJakarta();
-}
-
 function canEdit(row) {
-    return Number(state.staff.level) === 4 || (Number(state.staff.level) === 3 && sameJakartaDay(row.created_at));
+    return Number(state.staff?.level) === 4;
 }
 
 function dateText(value) {
@@ -76,10 +70,27 @@ function parseRpcRows(value) {
     throw new Error("Format respons pembayaran_tentor_rekap tidak dikenali.");
 }
 
-function queryKasbon(from, to, teacher) {
-    let query = db.from("tentor_kasbon").select("kode,tentor_kode,periode,tanggal,nominal,catatan,created_at").gte("tanggal", from).lte("tanggal", to);
-    if (teacher) query = query.eq("tentor_kode", teacher);
-    return query;
+async function queryKasbon(from, to, teacher) {
+    const periods = [];
+    const cursor = new Date(`${from}T00:00:00Z`);
+    cursor.setUTCDate(1);
+    while (cursor.toISOString().slice(0, 10) <= to) {
+        periods.push(cursor.toISOString().slice(0, 10));
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+    }
+    const responses = await Promise.all(periods.map((period) =>
+        db.rpc("tentor_kasbon_list", { p_periode: period, p_tentor_kode: teacher || null })
+    ));
+    const failed = responses.find((response) => response.error);
+    if (failed) return { data: null, error: failed.error };
+    const rows = responses.flatMap((response) => parseRpcRows(response.data));
+    return {
+        data: rows.filter((row) => {
+            const date = String(row.tanggal || "").slice(0, 10);
+            return date >= from && date <= to && (!teacher || String(row.tentor_kode) === String(teacher));
+        }),
+        error: null
+    };
 }
 
 function sortRows(rows) {
@@ -98,7 +109,7 @@ function reportLoadError(bonusError, kasbonError) {
     state.rows = [];
     render();
     $("resultState").hidden = false;
-    $("resultState").textContent = `Laporan gagal dimuat lengkap (${details}). Periksa akses tabel lalu coba lagi.`;
+    $("resultState").textContent = `Laporan gagal dimuat lengkap (${details}). Periksa sumber data atau RPC lalu coba lagi.`;
 }
 
 async function loadRows() {
@@ -169,7 +180,7 @@ async function loadRows() {
 }
 
 function openEdit(row) {
-    if (isKasbon(row) || !canEdit(row) || isCancelled(row)) return;
+    if (Number(state.staff?.level) !== 4 || isKasbon(row) || !canEdit(row) || isCancelled(row)) return;
     state.target = row;
     $("editCode").textContent = row.kode;
     $("editDate").value = String(row.tanggal).slice(0, 10);
@@ -183,7 +194,7 @@ async function saveEdit(event) {
     event.preventDefault();
     const row = state.target;
     const amount = Number($("editAmount").value.replace(/\D/g, ""));
-    if (!row || isKasbon(row) || !canEdit(row) || row._paid) { $("dialogMessage").textContent = "Transaksi sudah masuk pembayaran atau tidak lagi dapat diedit."; return; }
+    if (Number(state.staff?.level) !== 4 || !row || isKasbon(row) || !canEdit(row) || row._paid) { $("dialogMessage").textContent = "Transaksi sudah masuk pembayaran atau Anda tidak memiliki izin untuk mengeditnya."; return; }
     if (!Number.isSafeInteger(amount) || amount <= 0) { $("dialogMessage").textContent = "Nominal harus lebih besar dari Rp 0."; return; }
     if (!$("editDate").value) { $("dialogMessage").textContent = "Tanggal wajib diisi."; return; }
     const button = $("saveEdit");
@@ -217,7 +228,7 @@ async function init() {
     if (!session) { location.href = "index.html"; return; }
     const { data: staff, error: staffError } = await db.from("staff").select("kode,nama,email,level").eq("email", session.user.email).maybeSingle();
     if (staffError) throw staffError;
-    if (!staff || Number(staff.level) !== 4) { location.replace("dashboard.html"); return; }
+    if (!staff || ![3, 4].includes(Number(staff.level))) { location.replace("dashboard.html"); return; }
     state.staff = staff;
     $("profileDetail").textContent = `${staff.nama || staff.kode} · Level ${staff.level}`;
     const { data: tentors, error: tentorError } = await db.from("master_tentor").select("kode,nama").order("nama");
