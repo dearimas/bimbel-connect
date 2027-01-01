@@ -61,6 +61,13 @@
             <label class="form-field" for="paymentDate">Tanggal pembayaran<input id="paymentDate" type="date" required></label>
             <label class="form-field" for="paymentAmount">Nominal dibayarkan<input id="paymentAmount" inputmode="numeric" readonly aria-readonly="true"></label>
             <div id="transferAccountFields" class="transfer-account-fields" hidden>
+                <section id="transferAccountInfo" class="transfer-account-info" aria-label="Rekening tentor">
+                    <h3>Rekening tentor</h3>
+                    <p>Nomor Rekening: <strong id="accountInfoNumber">Belum tersedia</strong></p>
+                    <p>Nama Bank: <strong id="accountInfoBank">Belum tersedia</strong></p>
+                    <p>Atas Nama: <strong id="accountInfoName">Belum tersedia</strong></p>
+                    <p id="accountInfoWarning" class="account-info-warning" role="alert" hidden>Data rekening tentor belum lengkap. Silakan lengkapi data rekening pada Master Tentor.</p>
+                </section>
                 <label class="form-field" for="paymentAccountNumber">Nomor rekening<input id="paymentAccountNumber" maxlength="100" autocomplete="off"></label>
                 <label class="form-field" for="paymentBank">Nama bank<input id="paymentBank" maxlength="100" autocomplete="off"></label>
                 <label class="form-field" for="paymentAccountName">Atas nama<input id="paymentAccountName" maxlength="150" autocomplete="off"></label>

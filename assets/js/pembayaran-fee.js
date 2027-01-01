@@ -58,7 +58,11 @@ function normalizeRow(row) {
         no_rekening: row.no_rekening || null,
         bank_rekening: row.bank_rekening || null,
         nama_rekening: row.nama_rekening || null,
-        rekening_default: row.rekening_default || {},
+        rekening_default: row.rekening_default || {
+            no_rekening: row.no_rekening || null,
+            bank_rekening: row.bank_rekening || null,
+            nama_rekening: row.nama_rekening || null
+        },
         jumlah_kbm: Number(row.jumlah_kbm) || 0,
         total_fee_kbm: row.total_fee_kbm == null ? null : Number(row.total_fee_kbm) || 0,
         jumlah_transport: Number(row.jumlah_transport) || 0,
@@ -270,6 +274,14 @@ function bindEvents() {
 function updateTransferFields() {
     const isTransfer = $("paymentMethod").value === "transfer";
     $("transferAccountFields").hidden = !isTransfer;
+    const account = state.paymentTarget?.rekening_default || {};
+    const accountValues = {
+        accountInfoNumber: String(account.no_rekening || "").trim(),
+        accountInfoBank: String(account.bank_rekening || "").trim(),
+        accountInfoName: String(account.nama_rekening || "").trim()
+    };
+    Object.entries(accountValues).forEach(([id, value]) => { $(id).textContent = value || "Belum tersedia"; });
+    $("accountInfoWarning").hidden = !isTransfer || Object.values(accountValues).every(Boolean);
     ["paymentAccountNumber", "paymentBank", "paymentAccountName"].forEach((id) => { $(id).required = isTransfer; });
 }
 

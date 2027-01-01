@@ -29,6 +29,11 @@
 .fee-card-payment .payment-account { overflow-wrap: anywhere; }
 .transfer-account-fields { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--bc-border); border-radius: 12px; }
 .transfer-account-fields[hidden] { display: none; }
+.transfer-account-info { padding: 10px 12px; border-radius: 10px; background: #f4f8f4; }
+.transfer-account-info h3 { margin: 0 0 7px; color: var(--bc-text); font-size: 14px; }
+.transfer-account-info p { margin: 4px 0; color: var(--bc-muted); font-size: 12px; }
+.transfer-account-info strong { color: var(--bc-text); overflow-wrap: anywhere; }
+.transfer-account-info .account-info-warning { margin-top: 9px; color: #9a3412; font-weight: 700; }
 .fee-card dl { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 13px 0; font-size: 13px; }
 .fee-card dt { color: var(--bc-muted); }
 .fee-card dd { margin: 0; color: var(--bc-text); text-align: right; font-weight: 650; overflow-wrap: anywhere; }

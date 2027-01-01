@@ -16,6 +16,7 @@ const state = {
     loadedSelection: null,
     periodPaid: false,
     paymentStatusKnown: false,
+    hasValidationHistory: false,
     saving: false,
     loadingId: 0,
     revisionTarget: null,
@@ -143,10 +144,10 @@ function statusMarkup(row) {
     if (state.periodPaid) return '<span class="validation-status paid">Sudah dibayar</span>';
     if (!state.paymentStatusKnown) return '<span class="validation-status unavailable">Status pembayaran tidak diketahui</span>';
     if (row.cancelled) return '<span class="validation-status cancelled">Dibatalkan</span>';
-    if (row.status === "acc") return `<span class="validation-status approved">${row.source === "added" ? "ACC · tambahan" : "ACC"}</span>`;
+    if (row.status === "acc") return `<span class="validation-status approved">${row.source === "added" ? "ACC · tambahan" : row.validatedStatus === "ACC" ? "Sudah Divalidasi" : "ACC"}</span>`;
     if (row.status === "revised") return '<span class="validation-status revised">REVISI</span>';
     if (row.status === "rejected") return '<span class="validation-status rejected">DITOLAK</span>';
-    return '<span class="validation-status pending">BELUM DIPERIKSA</span>';
+    return '<span class="validation-status pending">Belum Divalidasi</span>';
 }
 
 function renderTransactions() {
@@ -169,6 +170,7 @@ function renderTransactions() {
         $("openAddDialog").disabled = !canEdit;
     }
     $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid || state.saving;
+    $("validationHistoryNotice").hidden = !state.hasValidationHistory;
     const hasPending = state.rows.some((row) => !row.cancelled && row.status === "pending");
     $("saveDraftButton").disabled = !canEdit || hasPending || state.saving;
     $("approveAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "rejected", "revised"]).length === 0;
@@ -182,6 +184,9 @@ function renderTransactionRows(rows, canEdit) {
         const actionsAllowed = canEdit && !row.cancelled && row.source !== "added";
         const reference = row.reference ? `<span class="transaction-reference">Referensi: ${escapeHtml(row.reference)}</span>` : "";
         const reason = [row.status === "revised" && row.reason ? `<p class="revision-reason"><strong>Alasan revisi:</strong> ${escapeHtml(row.reason)}</p>` : "", row.status === "rejected" && row.rejectionReason ? `<p class="revision-reason"><strong>Alasan penolakan:</strong> ${escapeHtml(row.rejectionReason)}</p>` : ""].join("");
+        const validationLabel = row.validatedStatus
+            ? `<p class="revision-reason"><strong>Validasi terakhir:</strong> ${escapeHtml(row.validatedStatus)}${row.validatedAmount == null ? "" : ` · Nominal hasil validasi ${money(row.validatedAmount)}`}${row.validatedStatus === "REVISI" && row.validatedReason ? `<br><strong>Alasan:</strong> ${escapeHtml(row.validatedReason)}` : ""}${row.validatedStatus === "DITOLAK" && row.validatedReason ? `<br><strong>Alasan:</strong> ${escapeHtml(row.validatedReason)}` : ""}</p>`
+            : "";
         const hasRevision = Number(row.revisedAmount) > 0;
         const amount = hasRevision && ["revised", "rejected", "acc"].includes(row.status)
             ? `<div class="transaction-amount-comparison"><span>Nominal awal <strong>${money(row.originalAmount)}</strong></span><span>Nominal revisi <strong>${money(row.revisedAmount)}</strong></span></div>`
@@ -189,7 +194,7 @@ function renderTransactionRows(rows, canEdit) {
         const actionButtons = actionsAllowed
             ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}" ${row.status === "acc" ? "disabled" : ""}>ACC</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}" ${row.source === "added" || !["pending", "revised"].includes(row.status) ? "disabled" : ""}>${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button><button type="button" class="small-action reject-action" data-action="reject" data-row-id="${escapeHtml(row.id)}" ${row.status === "rejected" ? "disabled" : ""}>Tolak</button></div>`
             : "";
-        return `<article class="validation-transaction ${row.source === "kasbon" ? "kasbon-transaction" : ""}"><div class="transaction-main"><div class="transaction-title-line"><h3>${escapeHtml(row.type)}</h3>${statusMarkup(row)}</div><p class="transaction-date">${escapeHtml(row.date || "-")}</p><p class="transaction-description">${escapeHtml(row.description || "Tanpa keterangan")}</p>${reference}${reason}</div><div class="transaction-side">${amount}${actionButtons}</div></article>`;
+        return `<article class="validation-transaction ${row.source === "kasbon" ? "kasbon-transaction" : ""}"><div class="transaction-main"><div class="transaction-title-line"><h3>${escapeHtml(row.type)}</h3>${statusMarkup(row)}</div><p class="transaction-date">${escapeHtml(row.date || "-")}</p><p class="transaction-description">${escapeHtml(row.description || "Tanpa keterangan")}</p>${reference}${validationLabel}${reason}</div><div class="transaction-side">${amount}${actionButtons}</div></article>`;
     }).join("");
 }
 
@@ -252,6 +257,38 @@ function mapInitialRows(estimateTeacher, bonusRows, kasbonRows = []) {
     return rows.sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.type.localeCompare(b.type, "id"));
 }
 
+function validationSource(source) {
+    const value = String(source || "").trim().toUpperCase();
+    return ({ KBM: "kbm", BONUS: "bonus", KASBON: "kasbon" })[value] || "";
+}
+
+function applyValidationHistory(rows, historyRows) {
+    const history = new Map();
+    historyRows.forEach((item) => {
+        const source = validationSource(item.sumber ?? item.source);
+        if (source) history.set(`${source}|${String(item.referensi ?? item.reference ?? "")}`, item);
+    });
+    rows.forEach((row) => {
+        const previous = history.get(`${row.source}|${String(row.reference || "")}`);
+        if (!previous) return;
+        const status = String(previous.status || "").trim().toUpperCase();
+        if (!["ACC", "REVISI", "DITOLAK"].includes(status)) return;
+        row.status = ({ ACC: "acc", REVISI: "revised", DITOLAK: "rejected" })[status];
+        row.validatedStatus = status;
+        row.validatedAmount = previous.nominal_final == null ? null : Number(previous.nominal_final);
+        row.validatedReason = String(previous.alasan || "").trim();
+        if (status === "REVISI" && Number.isSafeInteger(row.validatedAmount) && row.validatedAmount > 0) {
+            row.revisedAmount = row.validatedAmount;
+            row.reason = row.validatedReason;
+        } else {
+            delete row.revisedAmount;
+            delete row.reason;
+        }
+        if (status === "DITOLAK") row.rejectionReason = row.validatedReason;
+        else delete row.rejectionReason;
+    });
+}
+
 async function loadValidation(event, { force = false } = {}) {
     if (state.saving) return;
     if (event) event.preventDefault();
@@ -277,6 +314,7 @@ async function loadValidation(event, { force = false } = {}) {
     state.loadedKey = "";
     state.rows = [];
     state.baseline = [];
+    state.hasValidationHistory = false;
     state.periodPaid = false;
     state.paymentStatusKnown = false;
     $("periodPaymentStatus").hidden = true;
@@ -286,15 +324,17 @@ async function loadValidation(event, { force = false } = {}) {
     $("openAddDialog").disabled = true;
     $("saveDraftButton").disabled = true;
     try {
-        const [estimateResponse, bonusResponse, paymentResponse] = await Promise.all([
+        const [estimateResponse, bonusResponse, paymentResponse, validationResponse] = await Promise.all([
             db.rpc("estimasi_fee_tentor_semua", { p_tanggal_awal: selection.start, p_tanggal_akhir: selection.end }),
             db.from("tentor_bonus").select("*").eq("tentor_kode", selection.tentorKode).gte("tanggal", selection.start).lte("tanggal", selection.end).order("tanggal", { ascending: true }),
-            db.rpc("pembayaran_tentor_rekap", { p_periode: selection.start })
+            db.rpc("pembayaran_tentor_rekap", { p_periode: selection.start }),
+            db.rpc("validasi_fee_tentor_riwayat", { p_tentor_kode: selection.tentorKode, p_periode: selection.start })
         ]);
         if (requestId !== state.loadingId || selection.key !== selectionSnapshot().key) return;
         if (estimateResponse.error) throw estimateResponse.error;
         if (bonusResponse.error) throw bonusResponse.error;
         if (paymentResponse.error) throw paymentResponse.error;
+        if (validationResponse.error) throw validationResponse.error;
 
         const estimateRows = getRows(estimateResponse.data, "estimasi_fee_tentor_semua");
         const estimateTeacher = estimateRows.find((row) => String(row.tentor_kode ?? row.kode ?? "") === String(selection.tentorKode));
@@ -309,6 +349,9 @@ async function loadValidation(event, { force = false } = {}) {
         const kasbonRows = getRows(kasbonData, "tentor_kasbon_list");
 
         state.rows = mapInitialRows(estimateTeacher, bonusResponse.data || [], kasbonRows || []);
+        const validationRows = getRows(validationResponse.data, "validasi_fee_tentor_riwayat");
+        state.hasValidationHistory = validationRows.length > 0;
+        applyValidationHistory(state.rows, validationRows);
         state.baseline = cloneRows(state.rows);
         state.loadedKey = selection.key;
         state.loadedSelection = { month: $("month").value, year: $("year").value, tentorKode: selection.tentorKode };
@@ -319,7 +362,8 @@ async function loadValidation(event, { force = false } = {}) {
                 const stored = JSON.parse(localStorage.getItem(draftStorageKey()) || "null");
                 const saved = Array.isArray(stored) ? stored : stored?.rows;
                 const baseIds = new Set(state.baseline.map((row) => row.id));
-                if (Array.isArray(saved) && saved.filter((row) => row.source !== "added").every((row) => baseIds.has(row.id)) && state.baseline.every((row) => saved.some((item) => item.id === row.id))) {
+                const keepStoredRows = !Array.isArray(stored) || validationRows.length === 0;
+                if (keepStoredRows && Array.isArray(saved) && saved.filter((row) => row.source !== "added").every((row) => baseIds.has(row.id)) && state.baseline.every((row) => saved.some((item) => item.id === row.id))) {
                     state.rows = saved;
                     state.rows.forEach((row) => {
                         if (row.status !== "revised") {
@@ -486,6 +530,7 @@ function resetAfterSuccessfulSave() {
     state.rows = [];
     state.baseline = [];
     state.loadedKey = "";
+    state.hasValidationHistory = false;
     state.loadedSelection = null;
     state.periodPaid = false;
     state.paymentStatusKnown = false;
@@ -504,7 +549,7 @@ function draftStorageKey() { return state.loadedKey && state.staff?.kode ? `vali
 function persistDraft() {
     const key = draftStorageKey();
     if (!key || !state.baseline.length) return;
-    try { localStorage.setItem(key, JSON.stringify(state.rows)); } catch (_) { /* Draft tetap aktif di halaman jika storage tidak tersedia. */ }
+    try { localStorage.setItem(key, JSON.stringify({ version: 2, rows: state.rows })); } catch (_) { /* Draft tetap aktif di halaman jika storage tidak tersedia. */ }
 }
 
 function clearSavedDraft() {
