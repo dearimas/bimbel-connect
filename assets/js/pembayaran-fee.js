@@ -42,6 +42,23 @@ function getRows(data) {
 }
 
 function normalizeRow(row) {
+    let nestedAccount = row.rekening_default;
+    if (typeof nestedAccount === "string") {
+        try { nestedAccount = JSON.parse(nestedAccount); } catch { nestedAccount = null; }
+    }
+    const accountSources = [nestedAccount, row.master_tentor, row.tentor, row].filter((value) => value && typeof value === "object");
+    const accountValue = (key) => {
+        for (const source of accountSources) {
+            const value = source[key];
+            if (value != null && String(value).trim() !== "") return String(value).trim();
+        }
+        return null;
+    };
+    const rekeningDefault = {
+        no_rekening: accountValue("no_rekening"),
+        bank_rekening: accountValue("bank_rekening"),
+        nama_rekening: accountValue("nama_rekening")
+    };
     return {
         tentor_kode: row.tentor_kode,
         tentor_nama: row.tentor_nama || row.tentor_kode || "—",
@@ -55,14 +72,10 @@ function normalizeRow(row) {
             ? null
             : Number(row.nominal_transfer_tersimpan) || 0,
         metode_pembayaran: row.metode_pembayaran || null,
-        no_rekening: row.no_rekening || null,
-        bank_rekening: row.bank_rekening || null,
-        nama_rekening: row.nama_rekening || null,
-        rekening_default: row.rekening_default || {
-            no_rekening: row.no_rekening || null,
-            bank_rekening: row.bank_rekening || null,
-            nama_rekening: row.nama_rekening || null
-        },
+        no_rekening: rekeningDefault.no_rekening,
+        bank_rekening: rekeningDefault.bank_rekening,
+        nama_rekening: rekeningDefault.nama_rekening,
+        rekening_default: rekeningDefault,
         jumlah_kbm: Number(row.jumlah_kbm) || 0,
         total_fee_kbm: row.total_fee_kbm == null ? null : Number(row.total_fee_kbm) || 0,
         jumlah_transport: Number(row.jumlah_transport) || 0,
