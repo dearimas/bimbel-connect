@@ -97,13 +97,28 @@ function cloneRows(rows) {
 }
 
 function rowValue(row) {
-    if (row.status === "rejected") return 0;
-    const originalAmount = Number(row.originalAmount) || 0;
-    const revisedAmount = Number(row.revisedAmount);
-    const amount = row.status === "revised" && Number.isSafeInteger(revisedAmount) && revisedAmount > 0
-        ? revisedAmount
-        : originalAmount;
+    const amount = decisionAmount(row);
     return row.source === "kasbon" ? -Math.abs(amount) : amount;
+}
+
+function decisionAmount(row) {
+    if (row.status === "rejected") return 0;
+    if (row.status === "revised") {
+        const revisedAmount = Number(row.revisedAmount);
+        return Number.isSafeInteger(revisedAmount) && revisedAmount > 0 ? revisedAmount : 0;
+    }
+    return Number(row.originalAmount) || 0;
+}
+
+function draftTotals(rows = state.rows) {
+    const activeRows = rows.filter((row) => !row.cancelled);
+    const entitled = activeRows.filter((row) => !["kasbon", "added"].includes(row.source) && ["acc", "revised"].includes(row.status))
+        .reduce((sum, row) => sum + decisionAmount(row), 0);
+    const kasbon = activeRows.filter((row) => row.source === "kasbon" && ["acc", "revised"].includes(row.status))
+        .reduce((sum, row) => sum + decisionAmount(row), 0);
+    const added = activeRows.filter((row) => row.source === "added" && row.status === "acc")
+        .reduce((sum, row) => sum + decisionAmount(row), 0);
+    return { entitled: entitled + added, kasbon, payable: entitled + added - kasbon };
 }
 
 function renderSummary() {
@@ -115,14 +130,13 @@ function renderSummary() {
     const approved = approvedRowsExcludingAdded.reduce((sum, row) => sum + rowValue(row), 0);
     const revised = revisedRows.filter((row) => row.source !== "kasbon").reduce((sum, row) => sum + rowValue(row), 0);
     const addedRows = activeRows.filter((row) => row.source === "added");
-    const kasbon = activeRows.filter((row) => row.source === "kasbon" && ["acc", "revised"].includes(row.status)).reduce((sum, row) => sum + Math.abs(rowValue(row)), 0);
+    const kasbon = draftTotals(activeRows).kasbon;
     $("summaryApproved").textContent = `${approvedRowsExcludingAdded.length} · ${money(approved)}`;
     $("summaryRevised").textContent = `${revisedRows.length} · ${money(revised)}`;
     $("summaryRejected").textContent = `${rejectedRows.length} · ${money(rejectedRows.reduce((sum, row) => sum + Math.abs(rowValue(row)), 0))}`;
     $("summaryAdded").textContent = `${addedRows.length} · ${money(addedRows.reduce((sum, row) => sum + rowValue(row), 0))}`;
     $("summaryKasbon").textContent = money(kasbon);
-    const hakDraft = approved + revised + addedRows.reduce((sum, row) => sum + rowValue(row), 0);
-    $("summaryFinal").textContent = money(state.periodPaid ? 0 : hakDraft - kasbon);
+    $("summaryFinal").textContent = money(state.periodPaid ? 0 : draftTotals(activeRows).payable);
 }
 
 function statusMarkup(row) {
@@ -157,7 +171,7 @@ function renderTransactions() {
     $("resetDraftButton").disabled = !state.loadedKey || !isDirty() || state.periodPaid || state.saving;
     const hasPending = state.rows.some((row) => !row.cancelled && row.status === "pending");
     $("saveDraftButton").disabled = !canEdit || hasPending || state.saving;
-    $("approveAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "rejected"]).length === 0;
+    $("approveAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "rejected", "revised"]).length === 0;
     $("rejectAllButton").disabled = !canEdit || eligibleBulkRows(["pending", "acc", "revised"]).length === 0;
     renderSummary();
 }
@@ -173,7 +187,7 @@ function renderTransactionRows(rows, canEdit) {
             ? `<div class="transaction-amount-comparison"><span>Nominal awal <strong>${money(row.originalAmount)}</strong></span><span>Nominal revisi <strong>${money(row.revisedAmount)}</strong></span></div>`
             : `<div class="transaction-amount"><span>${row.source === "kasbon" ? "Pengurang" : row.source === "added" ? "Nominal tambahan" : "Nominal estimasi"}</span><strong>${money(value)}</strong></div>`;
         const actionButtons = actionsAllowed
-            ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}" ${["acc", "revised"].includes(row.status) ? "disabled" : ""}>ACC</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}" ${row.source === "added" || !["pending", "revised"].includes(row.status) ? "disabled" : ""}>${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button><button type="button" class="small-action reject-action" data-action="reject" data-row-id="${escapeHtml(row.id)}" ${row.status === "rejected" ? "disabled" : ""}>Tolak</button></div>`
+            ? `<div class="transaction-actions"><button type="button" class="small-action" data-action="acc" data-row-id="${escapeHtml(row.id)}" ${row.status === "acc" ? "disabled" : ""}>ACC</button><button type="button" class="small-action" data-action="revise" data-row-id="${escapeHtml(row.id)}" ${row.source === "added" || !["pending", "revised"].includes(row.status) ? "disabled" : ""}>${row.status === "revised" ? "Ubah Revisi" : "Revisi"}</button><button type="button" class="small-action reject-action" data-action="reject" data-row-id="${escapeHtml(row.id)}" ${row.status === "rejected" ? "disabled" : ""}>Tolak</button></div>`
             : "";
         return `<article class="validation-transaction ${row.source === "kasbon" ? "kasbon-transaction" : ""}"><div class="transaction-main"><div class="transaction-title-line"><h3>${escapeHtml(row.type)}</h3>${statusMarkup(row)}</div><p class="transaction-date">${escapeHtml(row.date || "-")}</p><p class="transaction-description">${escapeHtml(row.description || "Tanpa keterangan")}</p>${reference}${reason}</div><div class="transaction-side">${amount}${actionButtons}</div></article>`;
     }).join("");
@@ -307,7 +321,13 @@ async function loadValidation(event, { force = false } = {}) {
                 const baseIds = new Set(state.baseline.map((row) => row.id));
                 if (Array.isArray(saved) && saved.filter((row) => row.source !== "added").every((row) => baseIds.has(row.id)) && state.baseline.every((row) => saved.some((item) => item.id === row.id))) {
                     state.rows = saved;
-                    if (!Array.isArray(stored) && stored?.saved === true) state.baseline = cloneRows(saved);
+                    state.rows.forEach((row) => {
+                        if (row.status !== "revised") {
+                            delete row.revisedAmount;
+                            delete row.reason;
+                        }
+                    });
+                    if (!Array.isArray(stored) && stored?.saved === true) state.baseline = cloneRows(state.rows);
                 }
             } catch (_) { /* Abaikan draft browser yang tidak dapat dibaca. */ }
         }
@@ -332,7 +352,7 @@ async function loadValidation(event, { force = false } = {}) {
 }
 
 function applyAcc(row) {
-    if (!["pending", "rejected"].includes(row.status) && !(row.source === "added" && row.status === "added")) return;
+    if (!["pending", "rejected", "revised"].includes(row.status) && !(row.source === "added" && row.status === "added")) return;
     row.status = "acc";
     delete row.revisedAmount;
     delete row.reason;
@@ -383,6 +403,12 @@ function saveDraft() {
             referensi: row.reference,
             status: ({ acc: "ACC", revised: "REVISI", rejected: "DITOLAK" })[row.status]
         };
+        // Apply the exact same status-based amount rule used by the on-screen summary.
+        const effectiveAmount = decisionAmount(row);
+        if (!Number.isSafeInteger(effectiveAmount) || effectiveAmount < 0) {
+            setMessage("Nominal transaksi tidak valid. Draft tidak disimpan.", "error");
+            return;
+        }
         if (row.status === "revised") {
             const revisedAmount = Number(row.revisedAmount);
             const reason = String(row.reason || "").trim();
@@ -390,7 +416,7 @@ function saveDraft() {
                 setMessage("Setiap transaksi REVISI wajib memiliki nominal revisi dan alasan.", "error");
                 return;
             }
-            item.revised_amount = revisedAmount;
+            item.revised_amount = effectiveAmount;
             item.reason = reason;
         }
         if (row.status === "rejected") {
@@ -488,7 +514,7 @@ function clearSavedDraft() {
 
 function applyBulkApproval() {
     if (!isCurrentViewEditable()) return;
-    const targets = eligibleBulkRows(["pending", "rejected"]);
+    const targets = eligibleBulkRows(["pending", "rejected", "revised"]);
     if (!targets.length) return;
     targets.forEach((row) => {
         row.status = "acc";
