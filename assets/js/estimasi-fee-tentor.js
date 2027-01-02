@@ -83,6 +83,16 @@ function periodName(period) {
         .format(new Date(period.year, period.month - 1, 1));
 }
 
+function printDescription(row, category) {
+    if (String(category).toLowerCase() === "bonus") {
+        return row.catatan || row.keterangan || row.materi || row.kelompok_belajar || "-";
+    }
+    const group = String(row.kelompok_belajar ?? "").trim();
+    const material = String(row.materi ?? "").trim();
+    if (group && material) return `${group} - ${material}`;
+    return group || material || "-";
+}
+
 function createPrintDocument() {
     const total = currentReport.reduce((sum, teacher) => sum + Number(teacher.total_estimasi_fee ?? (teacher.items || []).reduce((itemSum, row) => itemSum + Number(row.estimasi_fee || 0), 0)), 0);
     const teacherSections = currentReport.map((teacher) => {
@@ -95,7 +105,7 @@ function createPrintDocument() {
         const teacherTotal = Number(teacher.total_estimasi_fee ?? [...groups.values()].flat().reduce((sum, row) => sum + Number(row.estimasi_fee || 0), 0));
         const detailRows = [...groups.entries()].flatMap(([category, rows]) => {
             rows.sort((a, b) => String(a.tanggal).localeCompare(String(b.tanggal)) || String(a.kode).localeCompare(String(b.kode)));
-            const items = rows.map((row) => `<tr><td>${escapeHtml(formatDate(row.tanggal))}</td><td>${escapeHtml(category)}</td><td>${escapeHtml(row.catatan || row.keterangan || row.materi || row.kelompok_belajar || "-")}</td><td>${escapeHtml(row.kode || row.kbm_kode || "-")}</td><td class="money">${moneyFormat.format(Number(row.estimasi_fee || 0))}</td></tr>`);
+            const items = rows.map((row) => `<tr><td>${escapeHtml(formatDate(row.tanggal))}</td><td>${escapeHtml(category)}</td><td>${escapeHtml(printDescription(row, category))}</td><td>${escapeHtml(row.kode || row.kbm_kode || "-")}</td><td class="money">${moneyFormat.format(Number(row.estimasi_fee || 0))}</td></tr>`);
             const subtotal = rows.reduce((sum, row) => sum + Number(row.estimasi_fee || 0), 0);
             items.push(`<tr class="subtotal"><th colspan="4">Subtotal ${escapeHtml(category)}</th><th class="money">${moneyFormat.format(subtotal)}</th></tr>`);
             return items;
